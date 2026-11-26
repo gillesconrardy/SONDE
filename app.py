@@ -341,9 +341,6 @@ def lire_dispo(user: str) -> tuple[list, list, dict, dict, dict]:
     masques = [m for m in brut.get("masques", []) if m in MODULES_VUE]
     if not brut:                                   # tableau de bord jamais configuré : vide, l'utilisateur y épingle ses modules
         masques = list(MODULES_VUE)
-        if DEMO:                                   # démo : un tableau de bord déjà garni
-            vitrine = {"k1", "k2", "k3", "m04", "m06", "m07", "m08", "m10", "m12", "m13"}
-            masques = [m for m in MODULES_VUE if m not in vitrine]
     # nouveaux modules masqués par défaut sur le tableau de bord, jusqu'à ce que l'utilisateur les affiche
     connus = set(brut.get("connus", []))
     masques += [m for m in MODULES_VUE if m in MASQUES_TDB_DEFAUT and m not in connus and m not in masques]

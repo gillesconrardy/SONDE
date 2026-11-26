@@ -11,7 +11,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-On arrive directement sur le tableau de bord, connecté avec le compte administrateur « Démo ».
+On arrive directement dans l’application, connecté avec le compte administrateur « Démo ». Le tableau de bord est vide au départ : bouton DISPOSITION pour y épingler les modules.
 
 ## Mettre la démo en ligne (Streamlit Community Cloud)
 
