@@ -3166,6 +3166,21 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"] {{ cursor:
 [data-testid="stHeader"] {{ display:none !important; }}
 [data-testid="stMainBlockContainer"] {{ padding-top:0 !important; margin-top:-32px; }}
 [data-testid="stElementContainer"]:has(.sd-hdr) {{ position:sticky; top:32px; z-index:60; }}
+/* téléphone : en-tête sur une seule ligne — logo et nom réduits, sous-titre masqué, carte opérateur réduite à l'avatar */
+@media (max-width:640px) {{
+  .sd-hdr header {{ gap:10px !important; flex-wrap:nowrap; }}
+  .sd-hdr header > svg {{ width:36px; height:36px; }}
+  .sd-hdr header > div:nth-child(2) {{ flex:none; }}
+  .sd-hdr header h1 {{ font-size:21px !important; letter-spacing:.1em !important; white-space:nowrap; }}
+  .sd-hdr header h1 img {{ height:15px !important; }}
+  .sd-hdr header h1 > span > span > span {{ font-size:11px !important; }}
+  .sd-hdr header p {{ display:none; }}
+  .sd-op {{ gap:0 !important; }}
+  .sd-op > div:nth-child(2), .sd-op > div:last-child {{ display:none !important; }}
+  .sd-op > div:first-child {{ width:32px !important; height:32px !important; font-size:15px !important; }}
+  .sd-hdr header > div.sd-op {{ margin-right:84px !important; }}
+}}
+@media (max-width:460px) {{ .sd-hdr header h1 > span > span {{ display:none !important; }} }}   /* « by QITO » masqué sur les petits téléphones */
 [data-testid="stTabs"] [role="tablist"] {{ position:sticky !important; top:152px; z-index:61; background:{SF} !important;
   box-shadow:0 0 0 100vmax {SF}; clip-path:inset(0 -100vmax 0 -100vmax); }}
 [data-testid="stTabs"] [role="tablist"] {{
