@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Disposition des modules SONDE</title></head>
+<body>
+<script>
+/* Composant Streamlit sans dépendance : rend les modules de la vue d'ensemble déplaçables par glisser-déposer.
+   Il agit sur la page parente (même origine) en changeant uniquement la propriété CSS « order » des modules,
+   et la classe « sd-off » des modules masqués, puis renvoie l'ordre et la liste des modules masqués à Python,
+   qui les enregistre pour l'utilisateur connecté. */
+(function () {
+  const P = window.parent, D = P.document;
+  const send = (type, extra) => P.postMessage(Object.assign({ isStreamlitMessage: true, type }, extra || {}), "*");
+  let ctl = null, timer = null;
+
+  // mode disposition : pas d'envoi à Python à chaque geste (chaque envoi relance Streamlit et rafraîchit la page).
+  // Les changements sont gardés ici, une entrée par vue, et envoyés en un seul lot quand on quitte la disposition
+  // (TERMINÉ, bouton rond, CENTRÉ / ÉTENDU). DÉFAUT les abandonne.
+  const attente = new Map();
+  const marquer = v => { attente.set(v.vue || "tdb", v); };
+  function vider() {
+    if (!attente.size) return;
+    const lot = Array.from(attente.values());
+    attente.clear();
+    send("streamlit:setComponentValue", { value: { lot, n: Date.now() }, dataType: "json" });
+  }
+  const ctlVider = new AbortController();
+  window.addEventListener("pagehide", () => ctlVider.abort());
+  const surSortie = ev => {
+    const t = ev.target && ev.target.closest && ev.target.closest('[class*="st-key-bandeau_dispo"] button, [class*="st-key-btn_dispo"] button');
+    if (!t) return;
+    if (ev.type === "keydown" && ev.key !== "Enter" && ev.key !== " ") return;
+    if (t.closest('[class*="st-key-btn_dispo_defaut"]')) { attente.clear(); return; }
+    if (t.closest('[class*="st-key-btn_dispo_fin"]')) {     // TERMINÉ : lot (même vide) + sortie du mode en un seul envoi
+      D.documentElement.classList.add("sd-sortie");        // réaction immédiate : version normale (floue) affichée tout de suite
+      D.documentElement.classList.remove("sd-dispo", "sd-att-on");
+      const lot = Array.from(attente.values());
+      attente.clear();
+      send("streamlit:setComponentValue", { value: { lot, fin: true, n: Date.now() }, dataType: "json" });
+      return;
+    }
+    vider();
+  };
+  // module 14 : clic sur VUE / OK / NOUVELLE / ROUVRIR d'une carte d'alerte → envoi immédiat à Python (hors mode disposition)
+  const surAlerte = ev => {
+    const b = ev.target && ev.target.closest && ev.target.closest("[data-al-act]");
+    if (!b || b.closest(".sd-edit")) return;
+    if (ev.type === "keydown" && ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    b.classList.add("sd-al-envoi");
+    send("streamlit:setComponentValue", { value: { alerte: b.dataset.alId, etat: b.dataset.alAct, n: Date.now() }, dataType: "json" });
+  };
+  // module 16 : règle d'accès / contrôles restreints → envoi immédiat à Python
+  const surNivOpt = ev => {
+    const b = ev.target && ev.target.closest && ev.target.closest("[data-niv-opt]");
+    if (!b || b.closest(".sd-edit") || b.classList.contains("on")) return;
+    if (ev.type === "keydown" && ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    b.parentElement.querySelectorAll("[data-niv-opt]").forEach(x => x.classList.toggle("on", x === b));
+    send("streamlit:setComponentValue", { value: { nivopt: b.dataset.nivOpt, n: Date.now() }, dataType: "json" });
+  };
+  D.addEventListener("click", surNivOpt, { capture: true, signal: ctlVider.signal });
+  D.addEventListener("keydown", surNivOpt, { capture: true, signal: ctlVider.signal });
+  D.addEventListener("click", surAlerte, { capture: true, signal: ctlVider.signal });
+  D.addEventListener("keydown", surAlerte, { capture: true, signal: ctlVider.signal });
+  D.addEventListener("pointerdown", surSortie, { capture: true, signal: ctlVider.signal });
+  D.addEventListener("keydown", surSortie, { capture: true, signal: ctlVider.signal });
+
+  const echap = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const MOTS = /\b(SELECT|TOP|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ON|LEFT|RIGHT|INNER|OUTER|JOIN|APPLY|UNION|ALL|GROUP|BY|ORDER|DESC|ASC|CASE|WHEN|THEN|ELSE|END|COUNT|DISTINCT|MIN|MAX|CAST|TRY_CAST|COALESCE|NULLIF|RTRIM|LTRIM|UPPER|SUBSTRING|DATEPART|GETDATE|LIKE|LEN)\b/g;
+  function colorer(sql) {
+    return sql.split("\n").map(l => {
+      const i = l.indexOf("--");
+      const code = i >= 0 ? l.slice(0, i) : l, com = i >= 0 ? l.slice(i) : "";
+      const c = echap(code).replace(/'[^']*'/g, x => '<span class="st">' + x + "</span>")
+                           .replace(MOTS, '<span class="kw">$1</span>');
+      return c + (com ? '<span class="cm">' + echap(com) + "</span>" : "");
+    }).join("\n");
+  }
+  function fermerSql() { const x = D.getElementById("sd-sqlmodal"); if (x) x.remove(); }
+  function ouvrirSql(titre, sql) {
+    fermerSql();
+    const x = D.createElement("div");
+    x.id = "sd-sqlmodal"; x.setAttribute("role", "dialog"); x.setAttribute("aria-modal", "true");
+    x.innerHTML = '<div class="sq-box"><div class="sq-head">REQUÊTE SQL · <b>' + echap(titre) + '</b><span>LECTURE SEULE</span></div>'
+      + "<pre>" + colorer(sql) + '</pre><div class="sq-btns"><button type="button" class="sq-copy">COPIER</button>'
+      + '<button type="button" class="sq-close">FERMER</button></div></div>';
+    x.addEventListener("click", ev => {
+      if (ev.target === x || ev.target.closest(".sq-close")) fermerSql();
+      const c = ev.target.closest(".sq-copy");
+      if (c) {
+        const fait = () => { c.textContent = "COPIÉ ✓"; setTimeout(() => { c.textContent = "COPIER"; }, 1500); };
+        if (P.navigator.clipboard) P.navigator.clipboard.writeText(sql).then(fait, () => {});
+      }
+    });
+    D.body.appendChild(x);
+    x.querySelector(".sq-close").focus();
+  }
+  D.addEventListener("keydown", ev => { if (ev.key === "Escape") fermerSql(); });
+
+  // mode disposition : chaque grille éditable (tableau de bord et onglets de catégorie) reçoit ses commandes ;
+  // celles qui apparaissent plus tard (fragments des onglets) sont montées au passage par monterNouvelles()
+  let sigCourant = null;
+  // jeton propre à cette instance du composant : une grille montée par une instance précédente (iframe recréée,
+  // écouteurs morts) porte un autre jeton et est remontée
+  const JETON = Math.random().toString(36).slice(2);
+  function attach() {
+    if (ctl) ctl.abort();
+    clearTimeout(timer);
+    const grids = Array.from(D.querySelectorAll(".sd-grid.sd-edit"));
+    if (!grids.length) { timer = setTimeout(attach, 200); return; }
+    ctl = new AbortController();
+    sigCourant = { signal: ctl.signal };
+    grids.forEach(g => monter(g, sigCourant));
+  }
+  function monterNouvelles() {
+    if (!sigCourant || sigCourant.signal.aborted) return;
+    D.querySelectorAll(".sd-grid.sd-edit").forEach(g => { if (g.dataset.sdMonte !== JETON) monter(g, sigCourant); });
+  }
+  setInterval(monterNouvelles, 1000);
+  function monter(grid, sigG) {
+    // une grille ne garde qu'UN jeu d'écouteurs : ceux d'une instance précédente du composant (iframe recréée
+    // à un rerun) restent actifs sur la page et doublaient chaque clic (menu ouvert puis refermé aussitôt)
+    try { if (grid.__sdCtl) grid.__sdCtl.abort(); } catch (e) {}
+    const lc = new AbortController();
+    grid.__sdCtl = lc;
+    const sig = { signal: AbortSignal.any ? AbortSignal.any([sigG.signal, lc.signal]) : lc.signal };
+    grid.dataset.sdMonte = JETON;
+    const mods = () => Array.from(grid.querySelectorAll(":scope > .sd-mod"));
+    const order = () => mods().sort((a, b) => (+a.style.order || 0) - (+b.style.order || 0)).map(m => m.dataset.mod);
+    let drag = null, last = "", lastT = 0;
+    const state = () => ({
+      vue: grid.dataset.vue || "tdb",
+      ordre: order(),
+      masques: mods().filter(m => m.classList.contains("sd-off")).map(m => m.dataset.mod),
+      couleurs: Object.fromEntries(mods().map(m => [m.dataset.mod, m.dataset.theme || "ARDOISE"])),
+      largeurs: Object.fromEntries(mods().map(m => [m.dataset.mod, +(m.dataset.span || 12)])),
+      hauteurs: Object.fromEntries(mods().map(m => [m.dataset.mod, +(m.dataset.rows || 0)])),
+      positions: Object.fromEntries(mods().filter(m => m.dataset.c).map(m => [m.dataset.mod, [+m.dataset.c, +m.dataset.r]])),
+      categories: Object.fromEntries(mods().map(m => [m.dataset.mod, (m.dataset.cats || "").split(",").filter(Boolean)])),
+      tdb: (grid.dataset.vue || "tdb") === "tdb" ? null : Object.fromEntries(mods().map(m => [m.dataset.mod, m.dataset.tdb !== "0"]))
+    });
+
+    // ── placement libre : chaque module a une colonne (1-12) et une rangée de départ (cases de 56 px) ──
+    const geo = () => { const g = grid.getBoundingClientRect(); return { g, colW: (g.width - 11 * 16) / 12 }; };
+    const hautCases = m => +(m.dataset.rows || 0) || Math.max(1, Math.round((m.getBoundingClientRect().height + 16) / 56));
+    function setPos(m, c, r) {
+      const sp = Math.min(12, +(m.dataset.span || 12));
+      c = Math.max(1, Math.min(13 - sp, c)); r = Math.max(1, r);
+      if (+m.dataset.c === c && +m.dataset.r === r) return false;
+      m.dataset.c = c; m.dataset.r = r;
+      m.style.setProperty("--c", c); m.style.setProperty("--r", r);
+      return true;
+    }
+    function figer() {                     // première fois : on fige la disposition actuelle en positions
+      if (mods().every(m => m.dataset.c)) return;
+      const { g, colW } = geo();
+      const p = mods().map(m => { const r = m.getBoundingClientRect();
+        return [m, Math.round((r.left - g.left) / (colW + 16)) + 1, Math.round((r.top - g.top) / 56) + 1]; });
+      p.forEach(([m, c, r]) => setPos(m, c, r));
+    }
+    // les modules chevauchés par « fixe » descendent juste en dessous (et ainsi de suite, en cascade)
+    // positions au début du geste : à chaque déplacement on repart d'elles, pour que les modules poussés
+    // en passant reviennent à leur place quand le module déplacé s'en va
+    let base = null;
+    const instantane = () => { base = new Map(mods().map(m => [m, [+m.dataset.c, +m.dataset.r]])); };
+    function resoudre(fixe) {
+      if (base) mods().forEach(m => { if (m !== fixe && base.has(m)) setPos(m, base.get(m)[0], base.get(m)[1]); });
+      const boite = m => ({ m, c: +m.dataset.c, r: +m.dataset.r, w: Math.min(12, +(m.dataset.span || 12)), h: hautCases(m) });
+      const chev = (a, b) => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h;
+      const places = [boite(fixe)];
+      mods().filter(m => m !== fixe).map(boite).sort((a, b) => a.r - b.r || a.c - b.c).forEach(b => {
+        let bouge = true;
+        while (bouge) {
+          bouge = false;
+          for (const p of places) if (chev(b, p)) { b.r = p.r + p.h; bouge = true; }
+        }
+        setPos(b.m, b.c, b.r);
+        places.push(b);
+      });
+      // ordre de lecture (rangée puis colonne) : sert à l'affichage sur petit écran
+      mods().slice().sort((a, b) => (+a.dataset.r - +b.dataset.r) || (+a.dataset.c - +b.dataset.c)).forEach((m, k) => m.style.order = k);
+    }
+    const closePals = except => mods().forEach(m => { if (m !== except) m.classList.remove("sd-pal-open"); });
+
+    // pastille de couleur : ouvre / ferme la palette du module ; choix d'un thème appliqué tout de suite
+    grid.addEventListener("click", e => {
+      const col = e.target.closest && e.target.closest(".sd-col");
+      const swb = e.target.closest && e.target.closest(".sd-sw");
+
+      if (col) {
+        e.preventDefault();
+        const m = col.closest(".sd-mod");
+        closePals(m);
+        m.classList.toggle("sd-pal-open");
+        return;
+      }
+      if (swb) {
+        e.preventDefault();
+        const m = swb.closest(".sd-mod");
+        (swb.dataset.vars || "").split(";").forEach(d => { const i = d.indexOf(":"); if (i > 0) m.style.setProperty(d.slice(0, i).trim(), d.slice(i + 1).trim()); });
+        m.dataset.theme = swb.dataset.theme;
+        m.querySelectorAll(".sd-sw").forEach(b => b.classList.toggle("sd-on", b === swb));
+        const dot = m.querySelector(".sd-col .sd-dot"), src = swb.querySelector(".sd-dot");
+        if (dot && src) dot.style.background = src.style.background;
+        m.classList.remove("sd-pal-open");
+        marquer(state());
+        return;
+      }
+      if (!(e.target.closest && e.target.closest(".sd-pal"))) closePals(null);
+    }, sig);
+    D.addEventListener("keydown", e => { if (e.key === "Escape") closePals(null); }, sig);
+
+    // bouton CATÉGORIES : menu des onglets où le module apparaît aussi (SESSIONS, DOCUMENTS…)
+    grid.addEventListener("click", e => {
+      const b = e.target.closest && e.target.closest(".sd-catb");
+      const opt = e.target.closest && e.target.closest(".sd-cato");
+      if (b) {
+        e.preventDefault(); e.stopPropagation();
+        const m = b.closest(".sd-mod"), ouvert = m.classList.contains("sd-cat-open");
+        mods().forEach(x => x.classList.remove("sd-cat-open", "sd-pal-open"));
+        if (!ouvert) m.classList.add("sd-cat-open");
+        return;
+      }
+      if (opt) {
+        e.preventDefault(); e.stopPropagation();
+        const m = opt.closest(".sd-mod");
+        const on = opt.classList.toggle("sd-on");
+        opt.setAttribute("aria-checked", on ? "true" : "false");
+        if (opt.dataset.cat === "tdb") {          // TABLEAU DE BORD : affiché / masqué sur le tableau de bord
+          m.dataset.tdb = on ? "1" : "0";
+          if ((grid.dataset.vue || "tdb") === "tdb") {
+            m.classList.toggle("sd-off", !on);
+            const eyeB = m.querySelector(".sd-eye");
+            if (eyeB) eyeB.title = on ? "Masquer ce module" : "Réafficher ce module";
+            rangerMasques(true);
+          }
+        }
+        const cats = Array.from(m.querySelectorAll(".sd-cato.sd-on")).map(o => o.dataset.cat).filter(c => c !== "tdb");
+        m.dataset.cats = cats.join(",");
+        const n = m.querySelector(".sd-catb b");
+        if (n) n.textContent = Array.from(m.querySelectorAll(".sd-cato.sd-on")).length || "";
+        marquer(state());
+        return;
+      }
+      if (!(e.target.closest && e.target.closest(".sd-catm"))) mods().forEach(x => x.classList.remove("sd-cat-open"));
+    }, sig);
+
+    // bouton SQL : fenêtre qui affiche la requête derrière le module (lecture seule), avec copie
+    grid.addEventListener("click", e => {
+      const b = e.target.closest && e.target.closest(".sd-sqlb");
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      ouvrirSql(b.dataset.titre || "", b.dataset.sql || "");
+    }, sig);
+
+    // bouton MASQUER / AFFICHER de chaque module
+    grid.addEventListener("click", e => {
+      const b = e.target.closest && e.target.closest(".sd-eye");
+      if (!b) return;
+      e.preventDefault();
+      const m = b.closest(".sd-mod");
+      const off = m.classList.toggle("sd-off");
+      b.title = off ? "Réafficher ce module" : "Masquer ce module";
+      if (!off) placerVisible(m);      // réaffiché : il remonte tout en haut, juste après les modules déjà affichés
+      m.dataset.tdb = off ? "0" : "1";
+      const o = m.querySelector('.sd-cato[data-cat="tdb"]');
+      if (o) { o.classList.toggle("sd-on", !off); o.setAttribute("aria-checked", off ? "false" : "true"); }
+      rangerMasques(true);
+      marquer(state());
+    }, sig);
+
+    // les modules masqués descendent tout seuls en bas de la grille, sous les modules visibles :
+    // triés par numéro de module (01, 02… 29), placés au premier emplacement libre (de gauche à droite, de haut en bas)
+    // pour combler les trous, puis élargis vers la droite pour compléter chaque rangée (aucune case vide)
+    // modules affichés tassés vers le haut (chacun garde sa colonne et monte tant que la place est libre) :
+    // plus de grand vide entre eux quand un module a été réaffiché loin en bas
+    function tasser(liste) {
+      const occ = []; let ch = false;
+      const libre = (r, c, w, h) => { for (let y = r; y < r + h; y++) { const L = occ[y] || []; for (let x = c; x < c + w; x++) if (L[x]) return false; } return true; };
+      liste.slice().sort((a, b) => (+a.dataset.r - +b.dataset.r) || (+a.dataset.c - +b.dataset.c)).forEach(m => {
+        const w = Math.min(12, +(m.dataset.span || 12)), h = Math.max(1, hautCases(m)), c = +m.dataset.c || 1;
+        let r = 1;
+        while (!libre(r, c, w, h)) r++;
+        if (setPos(m, c, r)) ch = true;
+        for (let y = r; y < r + h; y++) { occ[y] = occ[y] || []; for (let x = c; x < c + w; x++) occ[y][x] = 1; }
+      });
+      return ch;
+    }
+    // module réaffiché : premier emplacement libre parmi les modules visibles (de haut en bas, de gauche à droite),
+    // donc au-dessus de tous les modules masqués et juste après ceux qui sont déjà affichés
+    function placerVisible(m) {
+      figer();
+      const occ = [];
+      mods().filter(x => x !== m && !x.classList.contains("sd-off")).forEach(x => {
+        const w = Math.min(12, +(x.dataset.span || 12)), h = Math.max(1, hautCases(x));
+        for (let y = +x.dataset.r; y < +x.dataset.r + h; y++) { occ[y] = occ[y] || []; for (let c = +x.dataset.c; c < +x.dataset.c + w; c++) occ[y][c] = 1; }
+      });
+      const w = Math.min(12, +(m.dataset.span || 12)), h = Math.max(1, hautCases(m));
+      const libre = (r, c) => { for (let y = r; y < r + h; y++) { const L = occ[y] || []; for (let x = c; x < c + w; x++) if (L[x]) return false; } return true; };
+      for (let r = 1; r < 400; r++) for (let c = 1; c + w - 1 <= 12; c++) if (libre(r, c)) { setPos(m, c, r); return; }
+    }
+    const numMod = m => { const n = parseInt(String(m.dataset.mod || "").replace(/\D/g, ""), 10); return isNaN(n) ? 999 : n; };
+    function rangerMasques(force) {
+      if (!grid.offsetParent) return false;             // grille d'un onglet caché : pas de mesure possible
+      const masques = mods().filter(m => m.classList.contains("sd-off"));
+      if (!masques.length) return false;
+      figer();
+      const visibles = mods().filter(m => !m.classList.contains("sd-off"));
+      const tasse = tasser(visibles);
+      const bas = visibles.reduce((mx, m) => Math.max(mx, +m.dataset.r + hautCases(m)), 1);
+      const r0 = bas + (visibles.length ? 1 : 0);
+      masques.sort((a, b) => numMod(a) - numMod(b));
+      const occ = [];
+      const libre = (r, c, w, h) => { for (let y = r; y < r + h; y++) { const L = occ[y] || []; for (let x = c; x < c + w; x++) if (L[x]) return false; } return true; };
+      const prendre = (r, c, w, h, m) => { for (let y = r; y < r + h; y++) { occ[y] = occ[y] || []; for (let x = c; x < c + w; x++) occ[y][x] = m; } };
+      const plan = [];
+      masques.forEach(m => {
+        const w = Math.max(1, Math.min(12, +(m.dataset.span || 12))), h = Math.max(1, hautCases(m));
+        for (let r = 0; r < 400; r++) {
+          let c0 = 0;
+          for (let c = 1; c + w - 1 <= 12; c++) if (libre(r, c, w, h)) { c0 = c; break; }
+          if (c0) { prendre(r, c0, w, h, m); plan.push([m, c0, r, w, h]); break; }
+        }
+      });
+      // compléter les rangées : chaque module s'étire vers la droite tant que les cases à côté sont libres
+      plan.forEach(p => { const [m, c, r, w, h] = p; let w2 = w; while (c + w2 <= 12 && libre(r, c + w2, 1, h)) { prendre(r, c + w2, 1, h, m); w2++; } p[3] = w2; });
+      let change = false;
+      plan.forEach(([m, c, r, w]) => {
+        if (+m.dataset.span !== w) {
+          m.dataset.span = w; m.style.setProperty("--span", w);
+          m.dataset.size = w + " / 12 COLONNES · " + (+m.dataset.rows ? m.dataset.rows + " CASES" : "HAUTEUR AUTO");
+          change = true;
+        }
+        if (setPos(m, c, r0 + r)) change = true;
+      });
+      mods().slice().sort((a, b) => (+a.dataset.r - +b.dataset.r) || (+a.dataset.c - +b.dataset.c)).forEach((m, k) => m.style.order = k);
+      return change || tasse;
+    }
+    // à l'ouverture du mode disposition (ou dès que l'onglet TABLEAU DE BORD devient visible), les modules masqués
+    // sont rangés en bas, triés par numéro ; on ne renvoie la disposition que si quelque chose a bougé
+    if (grid.dataset.vue === "tdb" || !grid.dataset.vue) {
+      let range = false;
+      const tRange = P.setInterval(() => {
+        if (range || !grid.offsetParent) return;
+        range = true; P.clearInterval(tRange);
+        setTimeout(() => { if (rangerMasques(false)) marquer(state()); }, 300);
+      }, 400);
+      sig.signal.addEventListener("abort", () => P.clearInterval(tRange));
+    }
+
+    // étirement d'un module par sa poignée (coin bas-droit), aimanté aux colonnes (12) et aux cases de 56 px en hauteur
+    const GAP = 16, CASE = 56;
+    let rs = null;
+
+    // défilement automatique de la page quand on tire un module (ou sa poignée) près du bas ou du haut de l'écran :
+    // les modules du bas restent ainsi faciles à déplacer et à agrandir
+    const defileur = (() => {
+      for (let el = grid.parentElement; el; el = el.parentElement) {
+        const o = P.getComputedStyle(el).overflowY;
+        if ((o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight) return el;
+      }
+      return D.scrollingElement || D.documentElement;
+    })();
+    let px = 0, py = 0, minuterie = null;
+    function suivre(x, y) {
+      px = x; py = y;
+      if (minuterie) return;
+      minuterie = P.setInterval(() => {
+        if (!rs && !drag) { P.clearInterval(minuterie); minuterie = null; return; }
+        const H = P.innerHeight, BORD = 90;
+        let v = 0;
+        if (py > H - BORD) v = Math.ceil((py - (H - BORD)) / BORD * 22);
+        else if (py < BORD) v = -Math.ceil((BORD - py) / BORD * 22);
+        if (!v) return;
+        const avant = defileur.scrollTop;
+        defileur.scrollTop = avant + v;
+        if (defileur.scrollTop === avant) return;
+        if (rs) etirer(px, py);
+        if (drag) placer(px, py);
+      }, 16);
+    }
+    sig.signal.addEventListener("abort", () => { if (minuterie) { P.clearInterval(minuterie); minuterie = null; } });
+
+    function etirer(x, y) {   // taille d'après la position du pointeur, recalculée sur la place actuelle du module (la page a pu défiler)
+      const r = rs.m.getBoundingClientRect();
+      const span = Math.max(1, Math.min(12, Math.round((x - r.left + GAP) / (rs.colW + GAP))));
+      let rows = Math.round((y - r.top + GAP) / CASE);
+      rows = rows < 1 ? 0 : Math.max(2, Math.min(16, rows));   // 2 cases minimum ; poignée remontée au-dessus du module : hauteur automatique
+      if (span === +rs.m.dataset.span && rows === +rs.m.dataset.rows) return;
+      rs.m.style.setProperty("--span", span); rs.m.style.setProperty("--rows", rows);
+      rs.m.dataset.span = span; rs.m.dataset.rows = rows;
+      rs.m.dataset.size = span + " / 12 COLONNES · " + (rows ? rows + " CASES" : "HAUTEUR AUTO");
+      setPos(rs.m, +rs.m.dataset.c, +rs.m.dataset.r);
+      resoudre(rs.m);
+    }
+    function placer(x, y) {
+      const { g, colW } = geo();
+      const c = Math.floor((x - g.left) / (colW + 16)) + 1 - prise.c;
+      const r = Math.floor((y - g.top) / 56) + 1 - prise.r;
+      const key = c + ":" + r;
+      if (key === last) return;
+      last = key;
+      if (setPos(drag, c, r)) resoudre(drag);
+    }
+    grid.addEventListener("pointerdown", e => {
+      const h = e.target.closest && e.target.closest(".sd-rs");
+      if (!h) return;
+      e.preventDefault(); e.stopPropagation();
+      figer(); instantane();
+      const m = h.closest(".sd-mod"), r = m.getBoundingClientRect(), g = grid.getBoundingClientRect();
+      const colW = (g.width - 11 * GAP) / 12;
+      rs = { m, h, left: r.left, top: r.top, colW };
+      m.setAttribute("draggable", "false");
+      m.classList.add("sd-resize"); grid.classList.add("sd-resizing");
+      h.setPointerCapture && h.setPointerCapture(e.pointerId);
+    }, sig);
+    grid.addEventListener("pointermove", e => {
+      if (!rs) return;
+      etirer(e.clientX, e.clientY);
+      suivre(e.clientX, e.clientY);
+    }, sig);
+    const fin = () => {
+      if (!rs) return;
+      rs.m.classList.remove("sd-resize"); grid.classList.remove("sd-resizing");
+      rs.m.setAttribute("draggable", "true");
+      rs = null;
+      marquer(state());
+    };
+    grid.addEventListener("pointerup", fin, sig);
+    grid.addEventListener("pointercancel", fin, sig);
+
+    let prise = null;
+    grid.addEventListener("dragstart", e => {
+      const m = e.target.closest && e.target.closest(".sd-mod");
+      if (!m || (e.target.closest && e.target.closest(".sd-eye, .sd-col, .sd-pal, .sd-rs, .sd-sqlb, .sd-catb, .sd-catm"))) { e.preventDefault(); return; }
+      figer(); instantane();
+      const { colW } = geo(), r = m.getBoundingClientRect();
+      prise = { c: Math.floor((e.clientX - r.left) / (colW + 16)), r: Math.floor((e.clientY - r.top) / 56) };
+      drag = m; last = "";
+      m.classList.add("sd-drag");
+      grid.classList.add("sd-dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", m.dataset.mod);
+    }, sig);
+
+    // le module suit la case sous le pointeur (aimanté) ; on écoute toute la page pour pouvoir descendre sous la grille
+    D.addEventListener("dragover", e => {
+      if (!drag) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      placer(e.clientX, e.clientY);
+      suivre(e.clientX, e.clientY);
+    }, sig);
+    D.addEventListener("drop", e => { if (drag) e.preventDefault(); }, sig);
+
+    grid.addEventListener("drop", e => e.preventDefault(), sig);
+
+    grid.addEventListener("dragend", () => {
+      if (!drag) return;
+      drag.classList.remove("sd-drag");
+      grid.classList.remove("sd-dragging");
+      drag = null;
+      marquer(state());
+    }, sig);
+  }
+
+
+  /* ── moteur de mise en page (toujours actif) ──────────────────────────────────────────────
+     · hauteur automatique : mesure la hauteur naturelle de chaque module et l'arrondit en cases
+       (rangées de 40 px + 16 px d'écart) → --rspan ; la grille « dense » empile alors les petits
+       modules dans l'espace libre à côté d'un module plus haut ;
+     · vue réduite : si un module est trop petit pour tout afficher, son contenu est remplacé par
+       son chiffre clé (.sd-sum).
+     Les valeurs sont écrites dans une feuille <style id="sd-auto"> de la page (pas en style inline,
+     que Streamlit réécrit à chaque rafraîchissement). */
+  const CASE_H = 56, GAP_H = 16;
+  const LISTES = { m04: 1, m05: 1, m06: 1, m07: 1, m08: 1, m09: 1, m10: 1, m11: 1, m12: 1, m13: 1, m14: 1, m15: 1, m16: 1, m17: 1, m18: 1, m19: 1, m20: 1, m21: 1, m22: 1, m23: 1, m24: 1, m25: 1, m26: 1, m29: 1, m30: 1 };
+  let raf = 0, lastCss = null;
+  function sheet() {
+    let st = D.getElementById("sd-auto");
+    if (!st) { st = D.createElement("style"); st.id = "sd-auto"; D.head.appendChild(st); }
+    return st;
+  }
+  // une grille par onglet (tableau de bord + catégories) : chacune est mesurée quand elle est visible ;
+  // ses règles sont préfixées par data-vue et gardées en mémoire quand l'onglet est caché
+  const reglesVue = {};
+  function layout() {
+    raf = 0;
+    const grids = Array.from(D.querySelectorAll(".sd-grid"));
+    if (!grids.length) return;
+    const root = D.documentElement;
+    const vues = new Set();
+    grids.forEach(grid => {
+      const vue = grid.dataset.vue || "tdb";
+      vues.add(vue);
+      if (!grid.offsetParent) return;                    // onglet caché : on garde ses règles précédentes
+      const mods = Array.from(grid.querySelectorAll(":scope > .sd-mod"));
+      const pre = '.sd-grid[data-vue="' + vue + '"] ';
+      root.classList.add("sd-mesure");                     // contenu à sa hauteur naturelle, vues réduites masquées
+      const mesures = mods.map(m => {
+        const c = m.firstElementChild, kp = m.querySelector(".sd-kpi");
+        return { m, k: m.dataset.mod, h: c ? c.offsetHeight : 0, sw: c ? c.scrollWidth - 24 : 0,
+                 kw: kp ? kp.offsetWidth : 0, kh: kp ? kp.offsetHeight : 0 };
+      });
+      root.classList.remove("sd-mesure");
+      let css = "";
+      const sel = k => pre + '.sd-mod[data-mod="' + k + '"]';
+      const mini = (k, cellH) => sel(k) + "{--mini:1;--mh:" + cellH + "px}" + sel(k) + " > .sd-sum{display:flex}"
+                                 + sel(k) + " > div:first-child{visibility:hidden}\n";
+      // place libre sous chaque module placé : un module en hauteur automatique ne grandit pas par-dessus le module du dessous,
+      // son contenu défile à la place (listes .sd-scroll)
+      const placeLibre = m => {
+        const c = +(m.dataset.c || 0), r = +(m.dataset.r || 0), sp = +(m.dataset.span || 12);
+        if (!c || !r) return Infinity;
+        let lim = Infinity;
+        mods.forEach(o => {
+          if (o === m || o.classList.contains("sd-off")) return;
+          const oc = +(o.dataset.c || 0), or = +(o.dataset.r || 0), osp = +(o.dataset.span || 12);
+          if (!oc || or <= r) return;
+          if (oc < c + sp && c < oc + osp) lim = Math.min(lim, or - r);
+        });
+        return lim;
+      };
+      mesures.forEach(({ m, k, h, sw, kw, kh }) => {
+        const rows = +(m.dataset.rows || 0);
+        const need = Math.max(2, Math.min(Math.ceil((h + GAP_H) / CASE_H), placeLibre(m)));
+        if (!rows) css += sel(k) + "{--rspan:" + need + "}\n";
+        const cellH = (rows || need) * CASE_H - GAP_H;
+        const w = m.clientWidth;
+        // chiffre clé (modules 01-03, avec leur anneau) : affichage complet dès 3 colonnes × 3 cases, mis à l'échelle de la
+        // place disponible (réduit si besoin, agrandi jusqu'à ×2,2) ; en dessous, vue réduite (chiffre + titre)
+        if (kw && kh && m.firstElementChild) {
+          const p = m.firstElementChild, cs = P.getComputedStyle(p);
+          const libreW = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          const libreH = cellH - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+          const assez = +(m.dataset.span || 12) >= 3 && (rows || need) >= 3 && P.innerWidth > 1100 || P.innerWidth <= 1100;
+          const z = Math.max(.5, Math.min(2.2, libreW / kw, libreH / kh));
+          if (assez) { if (Math.abs(z - 1) > .03) css += sel(k) + " .sd-kpi{zoom:" + z.toFixed(3) + "}\n"; }
+          else css += mini(k, cellH);
+          return;
+        }
+        const tropBas = LISTES[k] ? (h > cellH + 4 && cellH < 150) : (h > cellH + 4);
+        const tropEtroit = sw > w + 4 || w < (LISTES[k] ? 300 : 230);
+        if (tropBas || tropEtroit) css += mini(k, cellH);
+      });
+      reglesVue[vue] = css;
+    });
+    Object.keys(reglesVue).forEach(v => { if (!vues.has(v)) delete reglesVue[v]; });
+    const css = Object.values(reglesVue).join("");
+    if (css !== lastCss) { sheet().textContent = css; lastCss = css; }
+    fondus();
+  }
+  const plan = () => { monterNouvelles(); if (!raf) raf = P.requestAnimationFrame(layout); };
+  // fondu des listes qui défilent : classe sd-plus-bas / sd-plus-haut selon ce qui reste à voir
+  function fondus() {
+    D.querySelectorAll(".sd-scroll").forEach(el => {
+      const reste = el.scrollHeight - el.clientHeight - el.scrollTop;
+      el.classList.toggle("sd-plus-bas", reste > 2);
+      el.classList.toggle("sd-plus-haut", el.scrollTop > 2);
+    });
+  }
+  // la barre du mode disposition part du bouton DISPOSITION. Ce code tourne dans la page elle-même (script injecté une
+  // seule fois) : l'iframe du composant peut être recréée par Streamlit au changement de mode, ce qui couperait ses minuteries.
+  if (!P.__sdBarreInstallee13) {
+    const sc = D.createElement("script");
+    sc.textContent = "(" + function () {
+      window.__sdBarreInstallee13 = true;
+      const D = document, H = D.documentElement;
+      // préchargement (proposition 5) : la version « disposition » de chaque onglet est déjà dans la page.
+      // Clic sur DISPOSITION → classe sd-dispo tout de suite (+ court flou qui redevient net), le serveur suit ;
+      // clic sur TERMINÉ → sd-dispo retirée et modules flous (sd-sortie) jusqu'à ce que le serveur ait enregistré.
+      const flash = () => { H.classList.add("sd-flash"); requestAnimationFrame(() => setTimeout(() => H.classList.remove("sd-flash"), 260)); };
+      D.addEventListener("pointerdown", e => {
+        if (e.target.closest && e.target.closest(".st-key-btn_dispo button")) {
+          H.classList.add("sd-dispo", "sd-att-on"); H.classList.remove("sd-sortie"); flash();
+        } else if (e.target.closest && e.target.closest('[class*="st-key-btn_dispo_fin"] button')) {
+          H.classList.remove("sd-dispo", "sd-att-on"); H.classList.add("sd-sortie"); flash();
+        }
+      }, true);
+      const sync = () => {
+        const srv = !!D.querySelector(".sd-srv-dispo");
+        if (H.classList.contains("sd-att-on")) { if (srv) H.classList.remove("sd-att-on"); }
+        else if (H.classList.contains("sd-sortie")) { if (!srv) { H.classList.remove("sd-sortie"); } }
+        else H.classList.toggle("sd-dispo", srv);
+        D.querySelectorAll('[class*="st-key-bandeau_dispo"]:not([data-sd-pret])').forEach(bar => {
+          bar.dataset.sdDeploye = "1"; bar.dataset.sdPret = "1"; bar.style.opacity = "1"; bar.style.animation = "none"; bar.style.clipPath = "";
+        });
+      };
+      H.classList.remove("sd-entree");
+      new MutationObserver(sync).observe(D.body, { childList: true, subtree: true });
+      sync();
+      return;
+      D.addEventListener("click", e => {
+        const b = e.target.closest && e.target.closest(".st-key-btn_dispo button");
+        if (!b) return;
+        const r = b.getBoundingClientRect();
+        window.__sdDepart = { x: r.left + r.width / 2, y: r.top + r.height / 2, t: Date.now() };
+        // tout de suite, sans attendre Streamlit : les modules se floutent et descendent, la pastille part vers la place de la barre
+        const g = Array.from(D.querySelectorAll(".sd-grid")).find(x => x.offsetParent && !x.classList.contains("sd-edit"));
+        if (!g || false) return;
+        D.documentElement.classList.add("sd-entree");
+        const gr = g.getBoundingClientRect(), cx = gr.left + gr.width / 2, cy = gr.top + 2;
+        const p = D.createElement("div");
+        p.style.cssText = "position:fixed;z-index:100002;pointer-events:none;border-radius:999px;background:#1F2730;will-change:transform;"
+          + "box-shadow:0 0 0 1px #3A4552,0 10px 22px rgba(15,20,26,.38);width:38px;height:38px;left:" + (r.left) + "px;top:" + (r.top) + "px";
+        D.body.appendChild(p);
+        p.animate([{ transform: "none" }, { transform: "translate(" + (cx - 19 - r.left) + "px," + (cy - 19 - r.top) + "px)" }],
+                  { duration: 380, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+        window.__sdGhost = p;
+        setTimeout(() => { if (window.__sdGhost === p && !D.querySelector(".sd-grid.sd-edit")) { p.remove(); window.__sdGhost = null; D.documentElement.classList.remove("sd-entree"); } }, 8000);
+      }, true);
+      function deployer() {
+        // les anciens modules restent floutés et descendus jusqu'à ce que la grille d'édition les remplace
+        if (D.documentElement.classList.contains("sd-entree") && Array.from(D.querySelectorAll(".sd-grid.sd-edit")).some(x => x.offsetParent))
+          D.documentElement.classList.remove("sd-entree");
+        D.querySelectorAll('[class*="st-key-bandeau_dispo"]:not([data-sd-deploye])').forEach(deployerUne);
+      }
+      function deployerUne(bar) {
+        bar.dataset.sdDeploye = "1";
+        if (!bar.offsetParent) {                   // barre d'un onglet caché : affichée sans animation
+          bar.style.animation = "sdflotte 3s ease-in-out infinite"; bar.style.opacity = "1"; bar.dataset.sdPret = "1"; return;
+        }
+        setTimeout(() => { bar.dataset.sdPret = "1"; }, 4500);   // sécurité : les modules apparaissent quoi qu'il arrive
+        const dep = window.__sdDepart; window.__sdDepart = null;
+        if (!bar.animate || false) { bar.style.opacity = "1"; bar.dataset.sdPret = "1"; return; }
+        const depuisBouton = dep && Date.now() - dep.t < 8000;
+        const pt = "circle(7px at 50% 50%)", ouvert = "circle(75% at 50% 50%)";
+        // la page se recompose quelques instants (la barre naît plus bas puis remonte) : cachée jusqu'à ce que sa place soit stable
+        bar.style.animation = "none"; bar.style.clipPath = pt; bar.style.opacity = "0";
+        let last = null, stable = 0; const t0 = performance.now();
+        const attendre = () => {
+          const r = bar.getBoundingClientRect(), k = Math.round(r.left) + ":" + Math.round(r.top);
+          stable = k === last ? stable + 1 : 0; last = k;
+          if (stable < 4 && performance.now() - t0 < 1500) { setTimeout(attendre, 30); return; }
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          // proposition 05 « SEGMENTS » : chaque élément de la barre apparaît à son tour, puis les modules descendent
+          const segments = (puis) => {
+            const cols = Array.from(bar.querySelectorAll('[data-testid="stColumn"]'));
+            cols.forEach((c, i) => c.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+              { duration: 260, delay: i * 80, easing: "cubic-bezier(.2,.7,.2,1)", fill: "both" }));
+            setTimeout(puis, cols.length * 80 + 120);
+          };
+          const finir = () => { bar.style.animation = "sdflotte 3s ease-in-out infinite"; bar.dataset.sdPret = "1"; };
+          const ouvrir = (duree) => {        // sans point de départ connu : la barre s'ouvre depuis son centre
+            bar.style.opacity = "1"; bar.style.clipPath = "";
+            bar.querySelectorAll('[data-testid="stColumn"]').forEach(c => { c.style.opacity = "0"; });
+            const a = bar.animate([{ clipPath: "circle(19px at 50% 50%)" }, { clipPath: ouvert }],
+                                  { duration: duree, easing: "cubic-bezier(.7,0,.2,1)", fill: "both" });
+            a.onfinish = () => { a.cancel(); bar.querySelectorAll('[data-testid="stColumn"]').forEach(c => { c.style.opacity = ""; }); segments(finir); };
+          };
+          const g = window.__sdGhost; window.__sdGhost = null;
+          if (!depuisBouton || !g) { if (g) g.remove(); ouvrir(450); return; }
+          // la pastille (déjà partie au clic) se recale au centre de la barre, puis s'allonge jusqu'à sa taille
+          const q = g.getBoundingClientRect();
+          g.getAnimations().forEach(x => x.cancel());
+          g.style.left = q.left + "px"; g.style.top = q.top + "px";
+          const a1 = g.animate([{ left: q.left + "px", top: q.top + "px" }, { left: (cx - 19) + "px", top: (cy - 19) + "px" }],
+                               { duration: 160, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+          a1.onfinish = () => {
+            const a2 = g.animate([{ left: (cx - 19) + "px", width: "38px", height: "38px", top: (cy - 19) + "px" },
+                                  { left: r.left + "px", width: r.width + "px", height: r.height + "px", top: r.top + "px" }],
+                                 { duration: 300, easing: "cubic-bezier(.7,0,.2,1)", fill: "forwards" });
+            a2.onfinish = () => {
+              bar.style.clipPath = ""; bar.style.opacity = "1";
+              bar.querySelectorAll('[data-testid="stColumn"]').forEach(c => { c.style.opacity = "0"; });
+              requestAnimationFrame(() => { g.remove(); bar.querySelectorAll('[data-testid="stColumn"]').forEach(c => { c.style.opacity = ""; }); segments(finir); });
+            };
+          };
+          return;
+          // REBONDS : le rond quitte le bouton, tombe, rebondit deux fois de moins en moins haut en roulant vers le milieu,
+          // puis devient la barre (proposition 3 du plan « Du bouton rond à la barre »)
+          const src = D.querySelector(".st-key-btn_dispo button");
+          const fond = src ? getComputedStyle(src).backgroundImage : "none";
+          const balle = D.createElement("div"), ico = D.createElement("div"), ombre = D.createElement("div");
+          balle.style.cssText = "position:fixed;z-index:100002;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;pointer-events:none;"
+            + "background:#1F2730;box-shadow:0 0 0 1px #3A4552,0 10px 22px rgba(15,20,26,.4);left:" + dep.x + "px;top:" + dep.y + "px";
+          ico.style.cssText = "position:absolute;inset:0;border-radius:50%;background:" + fond + " center / 16px 16px no-repeat";
+          ico.innerHTML = '<span style="position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#E08A4A;border:2px solid #1F2730"></span>';
+          ombre.style.cssText = "position:fixed;z-index:100001;width:56px;height:10px;margin-left:-28px;border-radius:50%;pointer-events:none;opacity:0;"
+            + "background:radial-gradient(rgba(15,20,26,.35),transparent 70%);top:" + (cy + 20) + "px;left:" + cx + "px";
+          balle.appendChild(ico); D.body.appendChild(ombre); D.body.appendChild(balle);
+          const T = 1150, h1 = Math.min(70, Math.max(30, (cy - dep.y) * .45)), h2 = h1 * .4;
+          balle.animate([{ left: dep.x + "px" }, { left: cx + "px" }], { duration: T * .9, easing: "cubic-bezier(.3,.1,.3,1)", fill: "forwards" });
+          balle.animate([
+            { top: dep.y + "px", easing: "cubic-bezier(.55,0,1,.45)" },
+            { top: cy + "px", offset: .3, easing: "cubic-bezier(0,.55,.45,1)" },
+            { top: (cy - h1) + "px", offset: .47, easing: "cubic-bezier(.55,0,1,.45)" },
+            { top: cy + "px", offset: .64, easing: "cubic-bezier(0,.55,.45,1)" },
+            { top: (cy - h2) + "px", offset: .76, easing: "cubic-bezier(.55,0,1,.45)" },
+            { top: cy + "px", offset: .88 }, { top: cy + "px" }
+          ], { duration: T, fill: "forwards" });
+          ico.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-540deg)" }], { duration: T * .9, easing: "cubic-bezier(.3,.1,.3,1)", fill: "forwards" });
+          ombre.animate([{ opacity: 0 }, { opacity: 0, offset: .24 }, { opacity: 1, offset: .3 }, { opacity: .25, offset: .47 },
+                         { opacity: 1, offset: .64 }, { opacity: .5, offset: .76 }, { opacity: 1, offset: .88 }, { opacity: 0 }],
+                        { duration: T + 300, fill: "forwards" });
+          setTimeout(() => { balle.remove(); ouvrir(450); }, T);
+          setTimeout(() => ombre.remove(), T + 400);
+        };
+        setTimeout(attendre, 40);
+      }
+      new MutationObserver(deployer).observe(D.body, { childList: true, subtree: true });
+      deployer();
+    } + ")();";
+    D.head.appendChild(sc);
+  }
+
+  // pastille « remonter en haut » (visible quand la page a défilé) : recréée à chaque chargement du composant
+  (() => {
+    const ancien = D.getElementById("sd-haut");
+    if (ancien) ancien.remove();
+    const b = D.createElement("button");
+    b.id = "sd-haut"; b.type = "button"; b.title = "Remonter en haut"; b.setAttribute("aria-label", "Remonter en haut de la page");
+    b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    b.addEventListener("click", () => {
+      const m = D.querySelector('[data-testid="stMain"]') || D.scrollingElement;
+      m.scrollTo({ top: 0, behavior: P.false ? "auto" : "smooth" });
+    });
+    D.body.appendChild(b);
+    // placée juste à droite des modules (bord droit de la grille), à défaut contre le bord de l'écran
+    const caler = () => {
+      const g = Array.from(D.querySelectorAll(".sd-grid")).find(x => x.offsetParent) || D.querySelector('[data-testid="stMainBlockContainer"]');
+      if (!g) return;
+      const r = g.getBoundingClientRect(), x = r.right + 12;
+      if (x + 44 <= P.innerWidth - 4) { b.style.left = x + "px"; b.style.right = "auto"; }
+      else { b.style.left = "auto"; b.style.right = "12px"; }
+    };
+    caler();
+    P.addEventListener("resize", caler);
+    D.addEventListener("scroll", caler, true);
+    new P.ResizeObserver(caler).observe(D.body);
+  })();
+
+  // page défilée : classe sd-defile sur <html> (fondu flou sous la barre du haut)
+  D.addEventListener("scroll", e => {
+    const t = e.target && e.target.scrollTop !== undefined ? e.target : D.scrollingElement;
+    if (t && (t.getAttribute && t.getAttribute("data-testid") === "stMain" || t === D.scrollingElement))
+    { D.documentElement.classList.toggle("sd-defile", t.scrollTop > 4);
+      // mode disposition : au-delà de 140 px, la barre DISPOSITION passe sur le côté gauche, à la verticale
+      D.documentElement.classList.toggle("sd-lat", t.scrollTop > 140); }
+  }, true);
+
+  // verrou : seul stMain défile. Si un parent (html, body, .stApp, conteneur de vue…) est décalé
+  // par un défilement en chaîne, un scrollIntoView ou un focus, on le remet à 0 tout de suite,
+  // sinon toute l'application remonte sous le ruban et les modules se désalignent.
+  (function verrou() {
+    if (P.__sdVerrouDefil) return; P.__sdVerrouDefil = true;
+    const remettre = () => {
+      const m = D.querySelector('[data-testid="stMain"]');
+      let n = m ? m.parentElement : null;
+      while (n) { if (n.scrollTop) n.scrollTop = 0; if (n.scrollLeft) n.scrollLeft = 0; n = n.parentElement; }
+      const se = D.scrollingElement; if (se && se.scrollTop) se.scrollTop = 0;
+      if (P.scrollY) P.scrollTo(0, 0);
+    };
+    D.addEventListener("scroll", e => {
+      const t = e.target;
+      if (t && t.getAttribute && t.getAttribute("data-testid") === "stMain") return;
+      remettre();
+    }, true);
+    P.addEventListener("scroll", remettre, true);
+    D.addEventListener("wheel", () => P.requestAnimationFrame(remettre), { capture: true, passive: true });
+    remettre();
+  })();
+
+  // onglets : une ligne orange unique qui glisse vers l'onglet survolé et revient sur l'onglet actif
+  (function soulignement() {
+    const placer = (ul, tab) => {
+      if (!tab) return;
+      const v = "translateX(" + tab.offsetLeft + "px) scaleX(" + (tab.offsetWidth / 100) + ")";
+      if (ul.style.transform !== v) ul.style.transform = v;      // même cible : on ne relance pas l'animation
+    };
+    const actif = tl => tl.querySelector('[role="tab"][aria-selected="true"]');
+    const monter = () => {
+      D.querySelectorAll('[data-testid="stTabs"] [role="tablist"]').forEach(tl => {
+        let ul = tl.querySelector(":scope > .sd-ul");
+        if (!ul) {
+          ul = D.createElement("div"); ul.className = "sd-ul"; tl.appendChild(ul);
+          ul.style.transition = "none"; placer(ul, actif(tl)); ul.offsetWidth; ul.style.transition = "";
+        }
+        if (!tl.matches(":hover")) placer(ul, actif(tl));
+      });
+      D.documentElement.classList.add("sd-ul-ok");
+    };
+    // écouteurs posés sur le document (délégation) : ils survivent aux re-rendus de la barre d'onglets
+    const ulDe = el => { const tl = el && el.closest && el.closest('[data-testid="stTabs"] [role="tablist"]'); return tl ? [tl, tl.querySelector(":scope > .sd-ul")] : [null, null]; };
+    D.addEventListener("mouseover", e => {
+      const t = e.target.closest && e.target.closest('[data-testid="stTabs"] [role="tab"]');
+      if (!t) return;
+      const [, ul] = ulDe(t); if (ul) placer(ul, t);
+    });
+    D.addEventListener("mouseout", e => {
+      const [tl, ul] = ulDe(e.target);
+      if (!tl || !ul || (e.relatedTarget && tl.contains(e.relatedTarget))) return;
+      placer(ul, actif(tl));
+    });
+    D.addEventListener("click", e => {
+      const [tl, ul] = ulDe(e.target);
+      if (tl && ul) setTimeout(() => placer(ul, actif(tl)), 30);
+    });
+    monter();
+    setInterval(monter, 500);
+  })();
+
+  // tableau de bord vide : le bouton « PASSER EN MODE DISPOSITION » actionne le bouton ⠿ DISPOSITION de la barre d'onglets
+  D.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest(".sd-goto-dispo");
+    if (!b) return;
+    const d = D.querySelector('[class*="st-key-btn_dispo"]:not([class*="btn_dispo_"]) button');
+    if (d) d.click();
+  });
+
+  // 29 · AUDITING : clic sur une table de la liste → son détail s'affiche à droite (choix gardé aux rafraîchissements)
+  function audAppliquer() {
+    const s = P.__sdAudSel;
+    if (!s) return;
+    D.querySelectorAll(".aud").forEach(box => {
+      if (!box.querySelector('.aud-t[data-aud-t="' + s + '"]')) return;
+      box.querySelectorAll(".aud-t, .aud-d").forEach(x => x.classList.toggle("on", x.dataset.audT === s));
+    });
+  }
+  D.addEventListener("click", e => {
+    const t = e.target.closest && e.target.closest(".aud-t");
+    if (!t) return;
+    P.__sdAudSel = t.dataset.audT;
+    audAppliquer();
+  });
+  setInterval(audAppliquer, 700);
+
+  // info-bulle des icônes .sd-tip : boîte fixe dans la page, recadrée pour rester entièrement à l'écran
+  function tipbox() {
+    let b = D.getElementById("sd-tipbox");
+    if (!b) { b = D.createElement("div"); b.id = "sd-tipbox"; b.style.display = "none"; D.body.appendChild(b); }
+    return b;
+  }
+  D.addEventListener("mouseover", e => {
+    const t = e.target.closest && e.target.closest(".sd-tip");
+    const b = tipbox();
+    if (!t) { b.style.display = "none"; return; }
+    const mod = t.closest(".sd-mod") || D.body, cs = P.getComputedStyle(mod);
+    b.textContent = t.dataset.tip || "";
+    b.style.background = cs.getPropertyValue("--m-ac").trim() || "#E08A4A";
+    b.style.color = cs.getPropertyValue("--m-bg").trim() || "#1F2730";
+    b.style.display = "block";
+    const r = t.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, m = 8;
+    let x = r.right + m, y = r.top + r.height / 2 - h / 2;
+    if (x + w > P.innerWidth - m) x = r.left - m - w;           // pas la place à droite : à gauche
+    if (x < m) { x = Math.max(m, Math.min(r.left + r.width / 2 - w / 2, P.innerWidth - m - w)); y = r.top - h - m; }  // sinon au-dessus
+    if (y < m) y = r.bottom + m;                                  // pas la place au-dessus : en dessous
+    y = Math.max(m, Math.min(y, P.innerHeight - m - h));
+    b.style.left = x + "px"; b.style.top = y + "px";
+  }, true);
+  D.addEventListener("scroll", () => { const b = D.getElementById("sd-tipbox"); if (b) b.style.display = "none"; }, true);
+  D.addEventListener("scroll", e => { if (e.target.classList && e.target.classList.contains("sd-scroll")) fondus(); }, true);
+  const mo = new P.MutationObserver(plan);
+  mo.observe(D.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-rows", "data-span", "class", "hidden", "aria-selected"] });
+  const ro = new P.ResizeObserver(plan);
+  ro.observe(D.body);
+  P.addEventListener("resize", plan);
+  if (D.fonts && D.fonts.ready) D.fonts.ready.then(plan);
+  plan();
+
+  window.addEventListener("message", e => {
+    const d = e.data;
+    if (d && d.type === "streamlit:render") { send("streamlit:setFrameHeight", { height: 0 }); attach(); }
+  });
+  window.addEventListener("pagehide", () => { if (ctl) ctl.abort(); clearTimeout(timer); mo.disconnect(); ro.disconnect(); P.removeEventListener("resize", plan); });
+  send("streamlit:componentReady", { apiVersion: 1 });
+})();
+</script>
+</body>
+</html>

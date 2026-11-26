@@ -1,0 +1,14 @@
+# données locales créées par l'application
+sonde.db
+sonde.db-*
+.sonde_cle
+config.json
+config.tmp
+dispositions.json
+alertes.json
+*.importe.json
+diag_*.json
+# secrets et environnement
+.streamlit/secrets.toml
+.venv/
+__pycache__/

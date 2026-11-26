@@ -1,0 +1,8 @@
+[theme]
+# Couleur d accent (onglet actif, curseurs, cases) : cuivre du style Duo 1
+primaryColor = "#A4561E"
+font = "sans serif"
+
+[server]
+# sert le dossier static (icone SONDE pour les raccourcis des postes)
+enableStaticServing = true
