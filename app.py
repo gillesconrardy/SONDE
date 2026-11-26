@@ -3297,18 +3297,19 @@ html.sd-mesure .sd-mod > .sd-sum {{ display:none !important; }}
   background:{BG}; font-family:{FH}; font-size:9px; font-weight:700; letter-spacing:.08em; white-space:nowrap; cursor:default; }}
 .sd-ms-ok {{ color:#3E9B6B; }} .sd-ms-moy {{ color:#C98A1E; }} .sd-ms-lent {{ color:#C2453A; }}
 /* 29 · AUDITING (proposition B) : liste des tables et détail fusionnés ; la table choisie s'ouvre comme un onglet de classeur */
-.aud {{ display:grid; grid-template-columns:minmax(270px,4fr) 8fr; border:1px solid {LN}; min-height:360px; flex:1 1 auto; }}   /* remplit toute la hauteur du module */
-.aud-r .sd-scroll {{ flex:1 1 auto; min-height:0; overflow:auto; }}
-.aud-g {{ padding:6px 0; border-right:1px solid {LN}; }}
+.aud {{ display:grid; grid-template-columns:minmax(270px,4fr) 8fr; grid-template-rows:minmax(0,1fr); border:1px solid {LN}; min-height:360px; flex:1 1 0; }}   /* remplit la hauteur du module, sans la dépasser */
+.aud-r .sd-scroll {{ flex:1 1 auto; min-height:0; overflow:auto; }}   /* détail de la table : défile verticalement */
+.aud-g {{ padding:6px 0; border-right:1px solid {LN}; min-height:0; overflow-y:auto; }}
 .aud-gh, .aud-t {{ display:grid; grid-template-columns:1fr 56px 74px; gap:6px; align-items:center; padding:6px 14px; }}
 .aud-t {{ position:relative; padding:10px 14px; border-top:1px solid {LN}; cursor:pointer; font-family:{FB}; font-size:14px; color:{TX}; }}
 .aud-t:hover {{ background:rgba(255,255,255,.04); }}
 .aud-t.on {{ background:#262F3A; box-shadow:inset 4px 0 0 var(--c); margin-right:-1px; z-index:1; }}
-.aud-r {{ background:#262F3A; padding:12px 16px; min-width:0; display:flex; flex-direction:column; }}
+.aud-r {{ background:#262F3A; padding:12px 16px; min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column; }}
 .aud-d {{ display:none; min-height:0; flex:1; flex-direction:column; }} .aud-d.on {{ display:flex; }}
 .aud-dh {{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:8px; border-bottom:1px solid {LN}; }}
 .aud-tb {{ width:100%; border-collapse:collapse; font-family:{FB}; font-size:14px; color:{TX}; }}
-.aud-tb th {{ text-align:left; font-size:11px; letter-spacing:.18em; color:{MU}; font-weight:700; padding:7px 6px; border-bottom:1px solid {LN}; }}
+.aud-tb th {{ text-align:left; font-size:11px; letter-spacing:.18em; color:{MU}; font-weight:700; padding:7px 6px; border-bottom:1px solid {LN};
+  position:sticky; top:0; z-index:1; background:#262F3A; box-shadow:0 1px 0 {LN}; }}   /* titres des colonnes fixes pendant le défilement */
 .aud-tb td {{ padding:7px 6px; border-top:1px solid {LN}; vertical-align:top; white-space:nowrap; }}
 .aud-tag {{ display:inline-block; padding:1px 6px; border:1px solid; font-size:11px; letter-spacing:.08em; font-weight:700; white-space:nowrap; }}
 @media (max-width:900px) {{ .aud {{ grid-template-columns:1fr; }} .aud-g {{ border-right:0; border-bottom:1px solid {LN}; }} .aud-t.on {{ margin-right:0; }} }}
