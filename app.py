@@ -2870,13 +2870,16 @@ def _init_comptes():
             CREATE TABLE IF NOT EXISTS journal_comptes (id INTEGER PRIMARY KEY AUTOINCREMENT, moment TEXT NOT NULL, par TEXT NOT NULL,
                 ident TEXT NOT NULL, action TEXT NOT NULL);
         """)
+        if DEMO:                         # démo : compte administrateur « demo », mot de passe « demo », toujours présent et actif
+            m = _maintenant()
+            cx.execute("DELETE FROM comptes WHERE ident = 'démo'")
+            cx.execute("INSERT OR IGNORE INTO comptes VALUES ('demo', ?, 'admin', ?, 1, 0, ?, 'démo', ?, NULL)",
+                       (empreinte_mdp("demo"), json.dumps(DROITS_ADMIN), m, m))
+            cx.execute("UPDATE comptes SET role = 'admin', actif = 1, changer_mdp = 0 WHERE ident = 'demo'")
+            return
         if cx.execute("SELECT 1 FROM comptes LIMIT 1").fetchone():
             return
         m = _maintenant()
-        if DEMO:                         # démo : un seul compte administrateur, sans mot de passe à saisir
-            cx.execute("INSERT INTO comptes VALUES ('démo', ?, 'admin', ?, 1, 0, ?, 'démo', ?, NULL)",
-                       (empreinte_mdp(mdp_provisoire()), json.dumps(DROITS_ADMIN), m, m))
-            return
         if (CONFIG or {}).get("source") != "secrets":
             return                       # installation : le compte administrateur est créé par l'assistant
         try:
@@ -2937,6 +2940,8 @@ def droits(ident: str) -> dict:
 
 
 def verifier(ident: str, mdp: str) -> bool:
+    if DEMO and ident.strip().lower() == "demo" and mdp == "demo":
+        return True                      # démo : demo / demo fonctionne toujours, même si un visiteur a changé le mot de passe
     ref = comptes().get(ident.strip().lower(), "pbkdf2_sha256$200000$00$00")
     try:
         algo, it, sel, h = ref.split("$")
@@ -3049,15 +3054,20 @@ def ecran_connexion():
                    f'<span style="font-family:{FH};font-size:22px;font-weight:700;letter-spacing:.18em;color:{TX};line-height:1">SONDE '
                    f'</span><span style="display:inline-flex;align-items:center;gap:7px;margin-top:-2px"><span style="font-family:{FB};font-size:13px;font-weight:600;color:{MU}">by</span><img src="{QITO_CLAIR}" alt="QITO" style="height:15px;width:auto"></span>'
                    f'<span style="font-family:{FB};font-size:15px;font-weight:600;color:{MU};margin-top:4px">Identification</span></div>')
-            ident = st.text_input("Identifiant", autocomplete="username")
-            chg = st.session_state.get("lg_chg", False)
-            mdp = st.text_input("Mot de passe actuel" if chg else "Mot de passe", type="password", autocomplete="current-password")
+            ident = st.text_input("Identifiant", value="demo" if DEMO else "", autocomplete="username")
+            chg = st.session_state.get("lg_chg", False) and not DEMO
+            mdp = st.text_input("Mot de passe actuel" if chg else "Mot de passe", value="demo" if DEMO else "", type="password",
+                                autocomplete="current-password")
             if chg:
                 n1 = st.text_input("Nouveau mot de passe (8 caractères minimum)", type="password", autocomplete="new-password")
                 n2 = st.text_input("Confirmer le nouveau mot de passe", type="password", autocomplete="new-password")
             ok = st.form_submit_button("Changer et se connecter" if chg else "Se connecter")
-        st.button("Annuler le changement de mot de passe" if chg else "Changer mon mot de passe", key="lg_chg_btn", type="tertiary",
-                  on_click=lambda: st.session_state.update(lg_chg=not st.session_state.get("lg_chg", False)))
+        if DEMO:
+            show_l(f'<div style="text-align:center;font-family:{FB};font-size:14px;font-weight:600;color:{MU};margin-top:6px">'
+                   f'Version de démonstration · identifiant <b style="color:{AC}">demo</b> · mot de passe <b style="color:{AC}">demo</b></div>')
+        else:
+            st.button("Annuler le changement de mot de passe" if chg else "Changer mon mot de passe", key="lg_chg_btn", type="tertiary",
+                      on_click=lambda: st.session_state.update(lg_chg=not st.session_state.get("lg_chg", False)))
         msg = ""
         if ok:
             if bloque > 0:
@@ -3483,7 +3493,7 @@ html.sd-dispo [data-testid="stAppViewContainer"]::before {{ filter:blur(3px); op
 """)
 
 # session déjà ouverte dans ce navigateur (cookie signé) : ni écran de démarrage ni écran de connexion
-if not st.session_state.get("cookie_lu", False):
+if not st.session_state.get("cookie_lu", False) and not DEMO:     # démo : écran de connexion à chaque visite
     st.session_state["cookie_lu"] = True
     if not st.session_state.get("utilisateur"):
         try:
@@ -3492,7 +3502,7 @@ if not st.session_state.get("cookie_lu", False):
             deja = None
         if deja:
             st.session_state.update(utilisateur=deja, login_anime=True)   # l’animation de démarrage se joue aussi dans ce cas
-if st.session_state.pop("poser_cookie", False) and st.session_state.get("utilisateur"):
+if st.session_state.pop("poser_cookie", False) and st.session_state.get("utilisateur") and not DEMO:
     with entete:
         components.html(cookie_js(jeton_session(st.session_state["utilisateur"]), DUREE_SESSION), height=0)
 if st.session_state.pop("effacer_cookie", False):
@@ -3967,8 +3977,6 @@ if not LICENCE["ok"]:
 
 # --------------------------------------------------------------------------- écran de connexion
 
-if DEMO and not st.session_state.get("utilisateur"):
-    st.session_state["utilisateur"] = "démo"     # démo : accès direct, sans écran de connexion
 if not st.session_state.get("utilisateur"):
     ecran_connexion()
     st.stop()

@@ -11,7 +11,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-On arrive directement dans l’application, connecté avec le compte administrateur « Démo ». Le tableau de bord est vide au départ : bouton DISPOSITION pour y épingler les modules.
+On arrive sur l’écran de connexion, déjà rempli : identifiant **demo**, mot de passe **demo**. Après l’animation de démarrage, le tableau de bord est vide : bouton DISPOSITION pour y épingler les modules.
 
 ## Mettre la démo en ligne (Streamlit Community Cloud)
 
@@ -23,6 +23,6 @@ On arrive directement dans l’application, connecté avec le compte administrat
 
 - Le fichier `MODE_DEMO` (ou la variable d'environnement `SONDE_DEMO=1`) active le mode démo.
 - `app.py` est le même code que la version installée chez les clients : sa fonction `query()` envoie chaque requête à `sonde_demo.py`, qui répond avec des tables pandas construites pour la journée (utilisateurs, sessions, verrous, pièces, caisse, audit, vues système…).
-- L'écran de connexion, la licence et la connexion SQL Server sont désactivés. Les réglages (disposition des modules, alertes) sont enregistrés dans une base SQLite locale (`sonde.db`), remise à zéro à chaque redéploiement.
+- La licence et la connexion SQL Server sont désactivées ; le compte demo / demo fonctionne toujours. Les réglages (disposition des modules, alertes) sont enregistrés dans une base SQLite locale (`sonde.db`), remise à zéro à chaque redéploiement.
 
 © QITO
