@@ -463,8 +463,10 @@ def ecrire_page(user: str, mode: str):
 def ecrire_dispo(user: str, ordre: list | None, masques: list | None = None, couleurs: dict | None = None,
                  largeurs: dict | None = None, hauteurs: dict | None = None):
     d = _lire_dispos()
-    if ordre is None:
-        d.pop(user, None)
+    if ordre is None:                    # « positions par défaut » : la disposition propre au compte est effacée de la base
+        with _verrou_base, _base() as cx:
+            cx.execute("DELETE FROM dispositions WHERE cle = ?", (user,))
+        return
     else:
         ancien = d.get(user, {})
         d[user] = {"ordre": [m for m in ordre if m in MODULES_VUE],
