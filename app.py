@@ -1881,8 +1881,7 @@ def overview_html(sess: pd.DataFrame, locks: pd.DataFrame, n_users: int, ordre: 
                             f'<span style="width:96px;font-weight:700">{e(v)}</span><span style="flex:1;height:9px;background:{LN}">'
                             f'<span style="display:block;height:100%;width:{c / mx_v * 100:.0f}%;background:{AC}"></span></span>'
                             f'<b style="width:28px;text-align:right">{c}</b></div>' for v, c in vc.items())
-                  + (f'<div style="margin-top:4px;padding:6px 10px;border:1px solid {WA};font-family:{FB};font-size:14px;font-weight:700;color:{WA}">'
-                     f'{int(vc.sum() - mx_v)} poste(s) pas à la même version</div>' if n_vers > 1 else
+                  + ("" if n_vers > 1 else      # plusieurs versions : les barres suffisent, pas d'encadré d'avertissement
                      f'<div style="font-family:{FB};font-size:14px;color:{MU}">Tous les postes connectés sont à jour.</div>'))
     else:
         corps9 = empty("AUCUN POSTE CONNECTÉ")
@@ -4005,7 +4004,7 @@ refresh = 30   # rafraîchissement automatique (s) ; plus de panneau latéral : 
 
 
 def _deconnecter():
-    for k in ("utilisateur", "intro_jouee", "login_anime", "splash_vu", "focus_demarrage"):
+    for k in ("utilisateur", "intro_jouee", "login_anime", "splash_vu", "focus_demarrage", "onglet_depart"):
         st.session_state.pop(k, None)
     st.session_state["effacer_cookie"] = True
 
@@ -5064,14 +5063,18 @@ n_alertes = sum(1 for a in ALERTES if ETATS_ALERTES.get(a["id"]) != "resolue")
 
 # onglets selon les droits du compte (TABLEAU DE BORD toujours présent : il porte aussi le moteur de disposition)
 _ong = [("vue", "TABLEAU DE BORD")] + [(c, l) for c, l in ONGLETS_DROITS if DROITS_U["onglets"].get(c)]
-ONG = dict(zip([c for c, _ in _ong], st.tabs([l for _, l in _ong])))
-tab_vue = ONG["vue"]
-# onglet ouvert au démarrage (une fois par connexion) : SESSIONS tant que le tableau de bord est vide, sinon TABLEAU DE BORD
-FOCUS_SESSIONS = False
+# onglet ouvert au démarrage (choisi une fois par connexion) : SESSIONS tant que le tableau de bord est vide, sinon TABLEAU DE BORD.
+# Il est donné à st.tabs dès le premier affichage : le tableau de bord vide n'apparaît jamais, même un instant, après l'animation.
 if not st.session_state.get("focus_demarrage"):
     st.session_state["focus_demarrage"] = True
     _, _masq0, *_ = lire_dispo(UTIL)
-    FOCUS_SESSIONS = "sessions" in ONG and not [m for m in MODULES_VUE if m not in _masq0]
+    _vide = not [m for m in MODULES_VUE if m not in _masq0]
+    st.session_state["onglet_depart"] = "SESSIONS" if _vide and any(c == "sessions" for c, _ in _ong) else None
+_dep = st.session_state.get("onglet_depart")
+_dep = _dep if _dep in [l for _, l in _ong] else None
+ONG = dict(zip([c for c, _ in _ong], st.tabs([l for _, l in _ong], default=_dep)))
+tab_vue = ONG["vue"]
+FOCUS_SESSIONS = False     # (ancien basculement par script, remplacé par default= ci-dessus)
 tab_alertes = ONG.get("alertes") or st.container(key="onglet_interdit_alertes")
 if "alertes" not in ONG:
     show('<style>.st-key-onglet_interdit_alertes { display:none !important; }</style>')
