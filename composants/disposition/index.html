@@ -46,8 +46,33 @@
     if (!b || b.closest(".sd-edit")) return;
     if (ev.type === "keydown" && ev.key !== "Enter" && ev.key !== " ") return;
     ev.preventDefault();
-    b.classList.add("sd-al-envoi");
     send("streamlit:setComponentValue", { value: { alerte: b.dataset.alId, etat: b.dataset.alAct, n: Date.now() }, dataType: "json" });
+    deplacerAlerte(b);     // affichage immédiat : la carte change de colonne sans attendre le serveur
+  };
+  // déplacement optimiste d'une carte du module 14 : colonne cible, boutons, compteurs, animation de glissement (FLIP)
+  const deplacerAlerte = b => {
+    const carte = b.closest(".sd-al-c"), cols = carte && carte.closest(".sd-al-cols");
+    if (!carte || !cols) return;
+    const act = b.dataset.alAct, id = b.dataset.alId;
+    const cible = { vue: 1, resolue: 2, nouvelle: 0, rouvrir: 0 }[act];
+    const colonnes = [...cols.querySelectorAll(":scope > .sd-al-col")];
+    const dest = colonnes[cible], src = carte.parentElement;
+    if (!dest || dest === src) return;
+    const avant = carte.getBoundingClientRect();
+    const bouton = (a, lib, cuivre) => '<span class="sd-al-b' + (cuivre ? " sd-al-ok" : "") + '" role="button" tabindex="0" data-al-act="' + a +
+      '" data-al-id="' + id.replace(/"/g, "&quot;") + '"><i aria-hidden="true">' + (cuivre ? "✓" : "◉") + "</i>" + lib + "</span>";
+    const bande = carte.querySelector(".sd-al-bande");
+    if (bande) bande.innerHTML = cible === 2 ? bouton("rouvrir", "ROUVRIR", true)
+      : bouton(cible === 1 ? "nouvelle" : "vue", cible === 1 ? "NOUVELLE" : "VUE", false) + bouton("resolue", "OK", true);
+    const vide = dest.querySelector(".sd-al-vide");
+    if (vide) vide.remove();
+    const tete = dest.querySelector(".sd-al-h");
+    tete && tete.nextSibling ? dest.insertBefore(carte, tete.nextSibling) : dest.appendChild(carte);
+    if (!src.querySelector(".sd-al-c")) src.insertAdjacentHTML("beforeend", '<div class="sd-al-vide">—</div>');
+    colonnes.forEach(c => { const n = c.querySelector(".sd-al-h span:last-child"); if (n) n.textContent = c.querySelectorAll(".sd-al-c").length; });
+    const apres = carte.getBoundingClientRect();
+    carte.animate([{ transform: "translate(" + (avant.left - apres.left) + "px," + (avant.top - apres.top) + "px)" }, { transform: "none" }],
+                  { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)" });
   };
   // module 16 : règle d'accès / contrôles restreints → envoi immédiat à Python
   const surNivOpt = ev => {
