@@ -63,7 +63,7 @@ TABLE_BG = "#F5F7F9"                       # fond clair derrière les tableaux S
 FH, FB = "'Michroma',sans-serif", "'Rajdhani',sans-serif"
 THEMES_UI = {"SONDE": "Ardoise", "WORKSPACE": "Workspace"}     # thèmes de l'application, choisis à la connexion
 THEME_UI = st.session_state.get("theme_ui", "SONDE") if st.session_state.get("theme_ui") in THEMES_UI else "SONDE"
-# bandeau du haut (logo, opérateur, onglets) : toujours ardoise, quel que soit le thème
+# bandeau du haut (logo, opérateur, onglets) : ardoise en thème SONDE, blanc en thème Workspace
 BSF, BLN, BTX, BMU, BAC = SF, LN, TX, MU, AC
 if THEME_UI == "WORKSPACE":        # proposition 5 : contenu blanc et plat, cartes cerclées de gris, accent cuivre, police Roboto
     BG, GRID, MARK = "#F8F9FA", "#EEF0F2", "#DADCE0"
@@ -74,7 +74,7 @@ if THEME_UI == "WORKSPACE":        # proposition 5 : contenu blanc et plat, cart
     AC, A2, WA = "#C8692B", "#3C4043", "#D93025"
     TABLE_BG = "#FFFFFF"
     FH, FB = "'Roboto',sans-serif", "'Roboto',sans-serif"
-    BTX = "#EEF1F4"                # blanc du bandeau, hors de la conversion des couleurs en dur ci-dessous
+    BSF, BLN, BTX, BMU = "#FFFFFF", "#DADCE0", "#202124", "#5F6368"    # bandeau blanc lui aussi (plus d'ardoise)
 # couleurs écrites en dur dans le HTML des modules (fonds ardoise) → équivalents clairs du thème Workspace
 REMAP_WS = {"#262F3A": "#F8F9FA", "#2B3542": "#F1F3F4", "#273140": "#F1F3F4", "#2B3540": "#F1F3F4", "#141A21": "#F1F3F4",
             "#181E25": "#F8F9FA", "#10151A": "#F1F3F4", "#5A6573": "#80868B", "#E8ECF0": "#202124", "#C9742F": "#A85A22"}
@@ -4468,14 +4468,17 @@ html.sd-dispo .st-key-btn_dispo button, html.sd-dispo .st-key-pop_al {{ display:
 html.sd-flash .sd-grid {{ filter:blur(3px) !important; }}
 
 </style>""")
-if THEME_UI == "WORKSPACE":         # thème Workspace (proposition 5) : barre ardoise en haut, onglets sur bande blanche, contenu plat
+if THEME_UI == "WORKSPACE":         # thème Workspace (proposition 5) : bandeau et onglets blancs, contenu plat
     _ico_d = ICONE_GRILLE.replace("E8ECF0", "5F6368")      # icône de grille foncée pour le bouton blanc
     show(f"""<style>
 /* fond : gris très clair uni, sans quadrillage */
 [data-testid="stAppViewContainer"]::before {{ display:none !important; }}
-/* bandeau : ardoise pour le logo et l'opérateur, puis bande blanche des onglets séparée par un filet gris */
-.sd-hdr::before {{ background:linear-gradient(to bottom, {BSF} 0, {BSF} calc(100% - 68px), #FFFFFF calc(100% - 68px)) !important;
-  box-shadow:inset 0 -1px 0 #DADCE0; }}
+/* bandeau entièrement blanc (logo, opérateur, onglets), fermé par un filet gris sous les onglets */
+.sd-hdr::before {{ background:#FFFFFF !important; }}
+.sd-hdr header h1 img {{ filter:invert(1) hue-rotate(180deg) brightness(.85); }}   /* logo QITO clair → foncé sur fond blanc */
+.st-key-btn_deco button {{ background:transparent url("{ICONE_ARRET_B.replace('FFFFFF', '5F6368')}") center / 17px 17px no-repeat !important; }}
+.st-key-btn_cpt button {{ background:transparent url("{ICONE_COMPTES.replace('E8ECF0', '5F6368')}") center / 18px 18px no-repeat !important; }}
+.st-key-btn_deco button:hover, .st-key-btn_cpt button:hover {{ background-color:#F1F3F4 !important; border-radius:50% !important; }}
 [data-testid="stTabs"] [role="tablist"] {{ background:#FFFFFF !important; box-shadow:0 0 0 100vmax #FFFFFF, 0 1px 0 100vmax #DADCE0 !important;
   clip-path:inset(0 -100vmax -1px -100vmax) !important; }}
 [data-testid="stTabs"] [role="tab"] p {{ font-family:'Roboto',sans-serif !important; font-size:13.5px !important; font-weight:500 !important;
