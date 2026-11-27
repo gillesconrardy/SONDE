@@ -3070,6 +3070,8 @@ def ecran_connexion():
     off = ANIM.get("offset", 0)   # 6,1 s quand l'écran de démarrage vient d'être lancé : la carte apparaît après lui
     apparait = (f"animation:lgin .45s cubic-bezier(.2,.7,.2,1) {off:.2f}s both, lgflotte 4s ease-in-out {off + .45:.2f}s infinite;" if intro
                 else "animation:lgflotte 4s ease-in-out infinite;")
+    # thème Workspace : carte blanche, donc logo QITO assombri (il n'existe qu'en version claire)
+    _qito_css = 'img[alt="QITO"] { filter:invert(1) hue-rotate(180deg) brightness(.85); }' if THEME_UI == "WORKSPACE" else ""
     show(f"""<style>
 @keyframes lgin {{ from {{ opacity:0; transform:translateY(8px); }} to {{ opacity:1; transform:none; }} }}
 @keyframes lgout {{ to {{ opacity:0; }} }}
@@ -3086,6 +3088,7 @@ def ecran_connexion():
 [data-testid="stForm"] [data-testid="stTextInputRootElement"] *:not(input) {{ background:#273140 !important; color:{MU} !important; }}
 [data-testid="stForm"] [data-testid="InputInstructions"] {{ display:none; }}
 [data-testid="stForm"] [role="radiogroup"] {{ gap:18px; }}
+{_qito_css}
 [data-testid="stForm"] [role="radiogroup"] label p {{ font-family:{FB} !important; font-size:15px !important; font-weight:600 !important; color:{TX} !important; }}
 .st-key-lg_carte {{ width:min(380px, 92vw) !important; margin:0 auto !important; }}
 .st-key-lg_chg_btn {{ display:flex; justify-content:center; margin-top:-4px; }}
