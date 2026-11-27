@@ -2699,7 +2699,9 @@ def splash_html() -> str:
     (recalculées à chaque image) et les croix lancent un flash blanc au sommet de la vague. Puis le nom apparaît
     et l'écran s'efface au bout d'environ 6 s."""
     pts = ["10,14 50,48 90,14", "22,36 50,60 78,36", "34,58 50,72 66,58"]
-    cols, ops = ["#F4F6F8", "#A9B0B8", AC], [1, 1, 1]   # blanc, gris, cuivre : couleurs du logo sur fond ardoise
+    ws = THEME_UI == "WORKSPACE"
+    # couleurs du logo : blanc, gris, cuivre sur fond ardoise ; en thème Workspace, celles du logo de l'en-tête (foncé, gris, cuivre)
+    cols, ops = (["#202124", "#80868B", AC] if ws else ["#F4F6F8", "#A9B0B8", AC]), [1, 1, 1]
     chev = ('<svg width="130" height="130" viewBox="0 0 100 100" role="img" aria-label="Logo Sonde" style="overflow:visible">'
             + "".join(
                 f'<polyline class="snd-c" points="{p}" fill="none" stroke="{c}" stroke-width="7" stroke-opacity="{o}" '
@@ -2721,7 +2723,7 @@ canvas {{ position:fixed; inset:0; width:100%; height:100%; }}
   font-family:{FB}; font-size:12px; font-weight:700; letter-spacing:.22em; color:{HM}; }}
 .logo, .name, .sub {{ position:relative; }}
 /* pas de fond derrière le logo : une ombre fine garde le chevron blanc lisible sur le fond clair */
-.logo svg {{ filter:drop-shadow(0 1px 1.5px rgba(31,39,48,.45)); }}
+.logo svg {{ filter:{'none' if ws else 'drop-shadow(0 1px 1.5px rgba(31,39,48,.45))'}; }}
 /* fin : les trois flèches avancent vers l'écran dans un éclair blanc, le nom s'efface, puis la page (connexion) apparaît */
 /* éclair sur l'ensemble du logo, puis chaque flèche part vers l'écran à son tour (décalage de 0,05 s), énorme zoom jusqu'à disparaître */
 .logo {{ animation:sndeclair .4s ease-out 4.7s forwards; z-index:5; }}
@@ -2736,7 +2738,7 @@ canvas {{ position:fixed; inset:0; width:100%; height:100%; }}
             sndavance .3s cubic-bezier(.6,0,.9,.4) forwards; }}
 @keyframes snddraw {{ from {{ opacity:0; transform:translateY(-16px); stroke-dashoffset:140; }} to {{ opacity:1; transform:none; stroke-dashoffset:0; }} }}
 @keyframes sndflash {{ 0%,100% {{ filter:none; }} 35%,60% {{ stroke:#FFFFFF; stroke-opacity:1; filter:drop-shadow(0 0 6px #FFFFFF) drop-shadow(0 0 2px #FFFFFF); }} }}
-.name {{ margin:0; font-family:{FH}; font-size:54px; font-weight:700; line-height:1.1; color:{HX};
+.name {{ margin:0; font-family:'Michroma',sans-serif; font-size:54px; font-weight:700; line-height:1.1; color:{HX};
   animation:sndname .8s cubic-bezier(.2,.8,.2,1) 3.0s both, sndsort .35s ease-in 4.75s forwards; }}
 @keyframes sndsort {{ to {{ opacity:0; transform:translateY(10px); }} }}
 @keyframes sndname {{ from {{ opacity:0; letter-spacing:1.1em; }} to {{ opacity:1; letter-spacing:.22em; }} }}
@@ -4488,8 +4490,14 @@ html.sd-flash .sd-grid {{ filter:blur(3px) !important; }}
 if THEME_UI == "WORKSPACE":         # thème Workspace (proposition 5) : bandeau et onglets blancs, contenu plat
     _ico_d = ICONE_GRILLE.replace("E8ECF0", "5F6368")      # icône de grille foncée pour le bouton blanc
     show(f"""<style>
-/* fond : gris très clair uni, sans quadrillage */
-[data-testid="stAppViewContainer"]::before {{ display:none !important; }}
+/* fond : quadrillage très léger, qui s'efface sur les côtés, en haut et en bas */
+[data-testid="stAppViewContainer"]::before {{ opacity:.55;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 25%,#000 75%,transparent 100%),
+                     linear-gradient(180deg,transparent 0%,#000 22%,#000 72%,transparent 100%);
+  -webkit-mask-composite:source-in;
+          mask-image:linear-gradient(90deg,transparent 0%,#000 25%,#000 75%,transparent 100%),
+                     linear-gradient(180deg,transparent 0%,#000 22%,#000 72%,transparent 100%);
+          mask-composite:intersect; }}
 /* bandeau entièrement blanc (logo, opérateur, onglets), fermé par un filet gris sous les onglets */
 .sd-hdr::before {{ background:#FFFFFF !important; }}
 .sd-hdr header h1 img {{ filter:invert(1) hue-rotate(180deg) brightness(.85); }}   /* logo QITO clair → foncé sur fond blanc */
