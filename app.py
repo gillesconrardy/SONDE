@@ -4468,11 +4468,48 @@ html.sd-dispo .st-key-btn_dispo button, html.sd-dispo .st-key-pop_al {{ display:
 html.sd-flash .sd-grid {{ filter:blur(3px) !important; }}
 
 </style>""")
-if THEME_UI == "WORKSPACE":         # thème Workspace : cartes blanches cerclées de gris, coins arrondis, sans ombre
+if THEME_UI == "WORKSPACE":         # thème Workspace (proposition 5) : barre ardoise en haut, onglets sur bande blanche, contenu plat
+    _ico_d = ICONE_GRILLE.replace("E8ECF0", "5F6368")      # icône de grille foncée pour le bouton blanc
     show(f"""<style>
+/* fond : gris très clair uni, sans quadrillage */
+[data-testid="stAppViewContainer"]::before {{ display:none !important; }}
+/* bandeau : ardoise pour le logo et l'opérateur, puis bande blanche des onglets séparée par un filet gris */
+.sd-hdr::before {{ background:linear-gradient(to bottom, {BSF} 0, {BSF} calc(100% - 68px), #FFFFFF calc(100% - 68px)) !important;
+  box-shadow:inset 0 -1px 0 #DADCE0; }}
+[data-testid="stTabs"] [role="tablist"] {{ background:#FFFFFF !important; box-shadow:0 0 0 100vmax #FFFFFF, 0 1px 0 100vmax #DADCE0 !important;
+  clip-path:inset(0 -100vmax -1px -100vmax) !important; }}
+[data-testid="stTabs"] [role="tab"] p {{ font-family:'Roboto',sans-serif !important; font-size:13.5px !important; font-weight:500 !important;
+  letter-spacing:.06em !important; color:#5F6368 !important; }}
+[data-testid="stTabs"] [role="tab"]:hover p {{ color:#202124 !important; }}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p {{ color:#B8642A !important; }}
+.sd-ul {{ height:3px !important; border-radius:3px 3px 0 0; }}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ box-shadow:inset 0 -3px 0 {AC}; }}
+html.sd-ul-ok [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ box-shadow:none; }}
+/* fondu sous la barre au défilement : blanc au lieu d'ardoise */
+.st-key-btn_dispo::after {{ background:linear-gradient(rgba(255,255,255,.92), rgba(248,249,250,0)) !important; }}
+/* modules : cartes blanches cerclées de gris, coins arrondis, sans ombre ni liseré de couleur en haut */
 .sd-mod > div:first-child {{ border:1px solid #DADCE0 !important; border-radius:8px; box-shadow:none !important; }}
-[data-testid="stAppViewContainer"]::before {{ opacity:.55; }}
-.stButton button, .stDownloadButton button {{ border-radius:4px; }}
+/* boutons : style Google — contour gris fin, texte cuivre, coins arrondis de 4 px, police Roboto */
+.stButton button, .stDownloadButton button {{ font-family:'Roboto',sans-serif; border-radius:4px; min-height:36px; background:#FFFFFF; color:#B8642A;
+  border:1px solid #DADCE0; box-shadow:none; }}
+.stButton button:hover, .stDownloadButton button:hover {{ background:#FBF1EA; color:#A85A22; border-color:#E9C9B2; }}
+.stButton button p, .stDownloadButton button p, .stButton button [data-testid="stMarkdownContainer"] {{ font-family:'Roboto',sans-serif !important;
+  font-size:13.5px !important; font-weight:500 !important; letter-spacing:.02em !important; }}
+[class*="st-key-btn_dispo_fin"] button {{ border-radius:4px !important; box-shadow:0 1px 3px rgba(60,64,67,.3) !important; }}
+[class*="st-key-btn_dispo_fin"] button:hover {{ background:#A85A22 !important; }}
+[class*="st-key-btn_dispo_fin"] button p, [class*="st-key-btn_dispo_defaut"] button p {{ font-size:12.5px !important; letter-spacing:.04em !important; }}
+[class*="st-key-btn_dispo_defaut"] button {{ border-radius:4px !important; background:#FFFFFF !important; border:1px solid #DADCE0 !important; }}
+[class*="st-key-btn_dispo_defaut"] button:hover {{ background:#FBF1EA !important; }}
+/* bouton DISPOSITION et « remonter en haut » : ronds blancs cerclés de gris, icône grise */
+.st-key-btn_dispo button {{ background:#FFFFFF url("{_ico_d}") center / 16px 16px no-repeat !important;
+  box-shadow:0 0 0 1px #DADCE0, 0 1px 3px rgba(60,64,67,.25) !important; }}
+.st-key-btn_dispo button:hover, .st-key-btn_dispo button:focus:hover {{ background-color:#F1F3F4 !important; box-shadow:0 0 0 1px {AC}, 0 2px 6px rgba(60,64,67,.3) !important; }}
+.st-key-btn_dispo button::before, #sd-haut::after {{ border-color:#FFFFFF !important; }}
+.st-key-btn_dispo button::after {{ font-family:'Roboto',sans-serif; font-size:11px; letter-spacing:.06em; border-radius:4px; }}
+#sd-haut {{ background:#FFFFFF !important; color:#5F6368 !important; box-shadow:0 0 0 1px #DADCE0, 0 2px 6px rgba(60,64,67,.3) !important; }}
+#sd-haut:hover {{ color:{AC} !important; }}
+/* champs de saisie et listes : fond blanc, filet gris, coins arrondis */
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="base-input"], [data-testid="stNumberInputContainer"] {{ border-radius:4px !important; }}
 </style>""")
 st.button("✓ TERMINER" if edit else "DISPOSITION", key="btn_dispo", on_click=_basculer_dispo)
 
