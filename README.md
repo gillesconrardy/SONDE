@@ -11,7 +11,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-On arrive sur l’écran de connexion, déjà rempli : identifiant **demo**, mot de passe **demo**, avec le choix du thème (Ardoise ou Workspace). Après l’animation de démarrage, le tableau de bord est vide : bouton DISPOSITION pour y épingler les modules.
+On arrive sur l’écran de connexion, déjà rempli : identifiant **demo**, mot de passe **demo**, avec le choix du thème (Workspace par défaut, ou Ardoise). Après l’animation de démarrage, le tableau de bord est vide : bouton DISPOSITION pour y épingler les modules.
 
 ## Mettre la démo en ligne (Streamlit Community Cloud)
 

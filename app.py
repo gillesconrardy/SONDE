@@ -61,8 +61,9 @@ TX, MU = "#E8ECF0", "#9AA5B1"              # textes dans les modules
 AC, A2, WA = "#E08A4A", "#C9D1DA", "#FF5A5F"  # accent cuivre, accent 2, alerte (lisible sur ardoise)
 TABLE_BG = "#F5F7F9"                       # fond clair derrière les tableaux Streamlit
 FH, FB = "'Michroma',sans-serif", "'Rajdhani',sans-serif"
-THEMES_UI = {"SONDE": "Ardoise", "WORKSPACE": "Workspace"}     # thèmes de l'application, choisis à la connexion
-THEME_UI = st.session_state.get("theme_ui", "SONDE") if st.session_state.get("theme_ui") in THEMES_UI else "SONDE"
+THEMES_UI = {"WORKSPACE": "Workspace", "SONDE": "Ardoise"}     # thèmes de l'application, choisis à la connexion (Workspace par défaut)
+THEME_DEFAUT = "WORKSPACE"
+THEME_UI = st.session_state.get("theme_ui") if st.session_state.get("theme_ui") in THEMES_UI else THEME_DEFAUT
 # bandeau du haut (logo, opérateur, onglets) : ardoise en thème SONDE, blanc en thème Workspace
 BSF, BLN, BTX, BMU, BAC = SF, LN, TX, MU, AC
 if THEME_UI == "WORKSPACE":        # proposition 5 : contenu blanc et plat, cartes cerclées de gris, accent cuivre, police Roboto
@@ -3579,8 +3580,8 @@ if not st.session_state.get("cookie_lu", False) and not DEMO:     # démo : écr
             deja = None
         if deja:
             st.session_state.update(utilisateur=deja, login_anime=True)   # l’animation de démarrage se joue aussi dans ce cas
-            if (lire_theme(deja) or "SONDE") != THEME_UI:             # thème enregistré pour ce compte : la page repart avec ses couleurs
-                st.session_state["theme_ui"] = lire_theme(deja) or "SONDE"
+            if (lire_theme(deja) or THEME_DEFAUT) != THEME_UI:        # thème enregistré pour ce compte : la page repart avec ses couleurs
+                st.session_state["theme_ui"] = lire_theme(deja) or THEME_DEFAUT
                 st.rerun()
 if st.session_state.pop("poser_cookie", False) and st.session_state.get("utilisateur") and not DEMO:
     with entete:
