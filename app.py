@@ -61,6 +61,23 @@ TX, MU = "#E8ECF0", "#9AA5B1"              # textes dans les modules
 AC, A2, WA = "#E08A4A", "#C9D1DA", "#FF5A5F"  # accent cuivre, accent 2, alerte (lisible sur ardoise)
 TABLE_BG = "#F5F7F9"                       # fond clair derrière les tableaux Streamlit
 FH, FB = "'Michroma',sans-serif", "'Rajdhani',sans-serif"
+THEMES_UI = {"SONDE": "Ardoise", "WORKSPACE": "Workspace"}     # thèmes de l'application, choisis à la connexion
+THEME_UI = st.session_state.get("theme_ui", "SONDE") if st.session_state.get("theme_ui") in THEMES_UI else "SONDE"
+# bandeau du haut (logo, opérateur, onglets) : toujours ardoise, quel que soit le thème
+BSF, BLN, BTX, BMU, BAC = SF, LN, TX, MU, AC
+if THEME_UI == "WORKSPACE":        # proposition 5 : contenu blanc et plat, cartes cerclées de gris, accent cuivre, police Roboto
+    BG, GRID, MARK = "#F8F9FA", "#EEF0F2", "#DADCE0"
+    HX, HM, HA = "#202124", "#5F6368", "#B8642A"
+    RL = "#DADCE0"
+    SF, LN = "#FFFFFF", "#E8EAED"
+    TX, MU = "#202124", "#5F6368"
+    AC, A2, WA = "#C8692B", "#3C4043", "#D93025"
+    TABLE_BG = "#FFFFFF"
+    FH, FB = "'Roboto',sans-serif", "'Roboto',sans-serif"
+    BTX = "#EEF1F4"                # blanc du bandeau, hors de la conversion des couleurs en dur ci-dessous
+# couleurs écrites en dur dans le HTML des modules (fonds ardoise) → équivalents clairs du thème Workspace
+REMAP_WS = {"#262F3A": "#F8F9FA", "#2B3542": "#F1F3F4", "#273140": "#F1F3F4", "#2B3540": "#F1F3F4", "#141A21": "#F1F3F4",
+            "#181E25": "#F8F9FA", "#10151A": "#F1F3F4", "#5A6573": "#80868B", "#E8ECF0": "#202124", "#C9742F": "#A85A22"}
 QITO_CLAIR = "data:image/png;base64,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"   # logo QITO en version claire (lettres claires, carrés bleu-vert)
 
 CLIP = ""   # modules à angles droits (ancien coin coupé retiré)
@@ -195,6 +212,22 @@ TYPES_ALERTES = {
 }
 
 
+def lire_theme(user: str) -> str | None:
+    """Thème de l'application enregistré pour un compte (choisi à la connexion)."""
+    try:
+        with _base() as cx:
+            ligne = cx.execute("SELECT valeur FROM reglages WHERE cle = ?", (f"theme:{user}",)).fetchone()
+        return ligne[0] if ligne and ligne[0] in THEMES_UI else None
+    except Exception:
+        return None
+
+
+def ecrire_theme(user: str, theme: str):
+    if theme in THEMES_UI:
+        with _verrou_base, _base() as cx:
+            cx.execute("INSERT OR REPLACE INTO reglages VALUES (?, ?)", (f"theme:{user}", theme))
+
+
 def lire_reglages_alertes() -> dict:
     try:
         with _base() as cx:
@@ -320,7 +353,8 @@ def est_clair(hexa: str) -> bool:
 def theme_vars(nom: str) -> str:
     """Variables CSS d'un module : fond et accent du thème, texte adapté automatiquement (clair sur fond sombre, foncé sur fond clair)."""
     bg, ac = THEMES.get(nom, THEMES["ARDOISE"])
-    if nom not in THEMES or nom == "ARDOISE":           # couleurs d'origine de SONDE
+    if nom not in THEMES or nom == "ARDOISE":           # couleurs d'origine de SONDE (blanc en thème Workspace)
+        bg, ac = SF, AC
         tx, mu, ln, wa, a2 = TX, MU, LN, WA, A2
     elif est_clair(bg):
         tx, mu, ln, wa, a2 = "#1F2730", "rgba(31,39,48,.68)", "rgba(31,39,48,.2)", "#B3261E", "#1F2730"
@@ -1560,6 +1594,7 @@ def logo_sonde_clair(size: int = 46) -> str:
 
 def header(driver: str) -> str:
     """En-tête sur le bandeau ardoise : grand logo et nom SONDE by QITO alignés à gauche, opérateur et heure à droite."""
+    SF, LN, TX, MU, AC, FH, FB = BSF, BLN, BTX, BMU, BAC, "'Michroma',sans-serif", "'Rajdhani',sans-serif"   # bandeau toujours ardoise
     c1, d1 = fx(.1)
     j = 'stroke-linejoin="miter" stroke-linecap="butt" stroke-miterlimit="10" fill="none" stroke-width="7"'
     logo = (f'<svg width="64" height="64" viewBox="0 0 100 100" role="img" aria-label="Logo Sonde" style="flex:none">'
@@ -2635,6 +2670,12 @@ TAB_ICON = "data:image/svg+xml;utf8," + quote_plus(_icon).replace("+", "%20")
 def show(markup: str):
     """Affiche du HTML brut. st.html() filtre les <svg> (jauges) et les <link> (polices) :
     on passe donc par st.markdown en autorisant le HTML."""
+    if THEME_UI == "WORKSPACE":
+        markup = re.sub(r"#(?:262F3A|2B3542|273140|2B3540|141A21|181E25|10151A|5A6573|E8ECF0|C9742F)\b",
+                        lambda m: REMAP_WS[m.group(0).upper()], markup, flags=re.I)
+        # cases sombres translucides des modules ardoise → gris clair ; voiles blancs (invisibles sur blanc) → voiles gris
+        markup = markup.replace("background:rgba(0,0,0,.18)", "background:#F1F3F4")
+        markup = re.sub(r"background:rgba\(255,255,255,(\.0\d)\)", r"background:rgba(32,33,36,\1)", markup)
     st.markdown(markup, unsafe_allow_html=True)
 
 def splash_html() -> str:
@@ -2654,7 +2695,7 @@ def splash_html() -> str:
             + '</svg>')
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Michroma&family=Rajdhani:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Michroma&family=Rajdhani:wght@500;600;700&family=Roboto:wght@400;500;700&display=swap');
 html {{ margin:0; height:100%; overflow:hidden; background:transparent; }}
 body {{ margin:0; height:100%; overflow:hidden; background:{BG}; }}
 /* tout reste figé tant que la police n'est pas chargée, puis le dessin (JS) et les animations (CSS) partent ensemble */
@@ -3032,6 +3073,8 @@ def ecran_connexion():
 [data-testid="stForm"] input {{ background:#273140 !important; color:{TX} !important; caret-color:{AC}; font-family:{FB}; font-size:17px; font-weight:600; }}
 [data-testid="stForm"] [data-testid="stTextInputRootElement"] *:not(input) {{ background:#273140 !important; color:{MU} !important; }}
 [data-testid="stForm"] [data-testid="InputInstructions"] {{ display:none; }}
+[data-testid="stForm"] [role="radiogroup"] {{ gap:18px; }}
+[data-testid="stForm"] [role="radiogroup"] label p {{ font-family:{FB} !important; font-size:15px !important; font-weight:600 !important; color:{TX} !important; }}
 .st-key-lg_carte {{ width:min(380px, 92vw) !important; margin:0 auto !important; }}
 .st-key-lg_chg_btn {{ display:flex; justify-content:center; margin-top:-4px; }}
 .st-key-lg_chg_btn button {{ background:none !important; border:0 !important; min-height:0 !important; padding:2px 6px !important; }}
@@ -3064,6 +3107,8 @@ def ecran_connexion():
             if chg:
                 n1 = st.text_input("Nouveau mot de passe (8 caractères minimum)", type="password", autocomplete="new-password")
                 n2 = st.text_input("Confirmer le nouveau mot de passe", type="password", autocomplete="new-password")
+            theme_choisi = st.radio("Thème", list(THEMES_UI), index=list(THEMES_UI).index(THEME_UI), horizontal=True,
+                                    format_func=lambda t: THEMES_UI[t], key="lg_theme")
             ok = st.form_submit_button("Changer et se connecter" if chg else "Se connecter")
         if DEMO:
             show_l(f'<div style="text-align:center;font-family:{FB};font-size:14px;font-weight:600;color:{MU};margin-top:6px">'
@@ -3085,6 +3130,8 @@ def ecran_connexion():
                     maj_compte(i, i, "mot de passe changé (écran de connexion)", empreinte=empreinte_mdp(n1), changer_mdp=0)
                     st.session_state["lg_chg"] = False
                 st.session_state["utilisateur"] = ident.strip().lower()
+                st.session_state["theme_ui"] = theme_choisi              # thème choisi : appliqué tout de suite et retenu pour ce compte
+                ecrire_theme(ident.strip().lower(), theme_choisi)
                 with _verrou_base, _base() as cx:
                     cx.execute("UPDATE comptes SET dernier_acces = ? WHERE ident = ?", (_maintenant(), ident.strip().lower()))
                 st.session_state.pop("echecs", None)
@@ -3131,7 +3178,7 @@ if st.session_state.pop("vient_de_se_connecter", False):
         show('<style>[data-stale="true"]:has(.lgx) { display:none !important; }</style>')
 
 show(f"""<style>
-@import url('https://fonts.googleapis.com/css2?family=Michroma&family=Rajdhani:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Michroma&family=Rajdhani:wght@500;600;700&family=Roboto:wght@400;500;700&display=swap');
 /* curseur de souris (proposition 8) : triangle cuivre incliné, liseré ardoise ; les liens et boutons gardent leur main */
 html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"] {{ cursor:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMiIgaGVpZ2h0PSIyMiI+PHBhdGggZD0iTTIgMiBMMjAgOSBMMTEgMTEgTDkgMjAgWiIgZmlsbD0iI0UwOEE0QSIgc3Ryb2tlPSIjMUYyNzMwIiBzdHJva2Utd2lkdGg9IjEuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==") 2 2, auto; }}
 /* conteneur de tête (écran de démarrage, cookie) : hors du flux de la page, qu'il soit rempli ou vide.
@@ -3161,7 +3208,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"] {{ cursor:
 /* ---- haut de page « bandeau ardoise » : en-tête et onglets sur une bande sombre pleine largeur */
 .sd-hdr {{ position:relative; }}
 .sd-hdr::before {{ content:""; position:absolute; left:50%; width:100vw; transform:translateX(-50%); top:-400px; bottom:-68px;
-  background:{SF}; z-index:-1; pointer-events:none; }}
+  background:{BSF}; z-index:-1; pointer-events:none; }}
 [data-testid="stHeader"] button, [data-testid="stHeader"] a, [data-testid="stHeader"] span {{ color:{MU} !important; }}
 /* la barre du haut (logo, nom, onglets, bouton DISPOSITION) reste visible quand on fait défiler : chaque morceau est « collé »
    à sa place d'origine et les modules passent en dessous */
@@ -3184,8 +3231,8 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"] {{ cursor:
   .sd-hdr header > div.sd-op {{ margin-right:84px !important; }}
 }}
 @media (max-width:460px) {{ .sd-hdr header h1 > span > span {{ display:none !important; }} }}   /* « by QITO » masqué sur les petits téléphones */
-[data-testid="stTabs"] [role="tablist"] {{ position:sticky !important; top:152px; z-index:61; background:{SF} !important;
-  box-shadow:0 0 0 100vmax {SF}; clip-path:inset(0 -100vmax 0 -100vmax); }}
+[data-testid="stTabs"] [role="tablist"] {{ position:sticky !important; top:152px; z-index:61; background:{BSF} !important;
+  box-shadow:0 0 0 100vmax {BSF}; clip-path:inset(0 -100vmax 0 -100vmax); }}
 [data-testid="stTabs"] [role="tablist"] {{
   gap:30px !important; background:transparent; overflow-x:auto; overflow-y:visible; padding-right:180px;
 }}
@@ -3193,9 +3240,9 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"] {{ cursor:
   flex:none; min-height:36px; height:36px; margin:0 !important; padding:0 0 4px !important; background:transparent; border:0 !important;
 }}
 [data-testid="stTabs"] [role="tab"] p {{
-  font-family:{FB} !important; font-size:16px !important; font-weight:700 !important; letter-spacing:.08em; color:{MU} !important; white-space:nowrap;
+  font-family:'Rajdhani',sans-serif !important; font-size:16px !important; font-weight:700 !important; letter-spacing:.08em; color:{BMU} !important; white-space:nowrap;
 }}
-[data-testid="stTabs"] [role="tab"]:hover p {{ color:{TX} !important; }}
+[data-testid="stTabs"] [role="tab"]:hover p {{ color:{BTX} !important; }}
 /* ligne orange de l'onglet (6 px) : une seule ligne qui glisse vers l'onglet survolé puis revient sur l'onglet actif
    (proposition 1 ; posée par le composant de disposition). Repli sans script : soulignement fixe sur l'onglet actif */
 [data-testid="stTabs"] [role="tablist"] {{ position:relative; }}
@@ -3205,7 +3252,7 @@ html.sd-ul-ok [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ box-s
 .sd-ul {{ position:absolute; bottom:0; left:0; height:6px; width:100px; background:{AC}; pointer-events:none; z-index:2;
   transform-origin:0 0; transform:translateX(0) scaleX(0); will-change:transform;
   transition:transform .32s cubic-bezier(.2,.7,.2,1); }}
-[data-testid="stTabs"] [role="tab"][aria-selected="true"] p {{ color:{TX} !important; }}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p {{ color:{BTX} !important; }}
 [data-testid="stTabs"] [role="tab"]:focus-visible {{ outline:2px solid {AC}; outline-offset:2px; }}
 [data-baseweb="tab-highlight"] {{ display:none !important; }}
 [data-testid="stDataFrame"] {{ background:{TABLE_BG}; border:1px solid {RL}; padding:6px; }}
@@ -3521,6 +3568,9 @@ if not st.session_state.get("cookie_lu", False) and not DEMO:     # démo : écr
             deja = None
         if deja:
             st.session_state.update(utilisateur=deja, login_anime=True)   # l’animation de démarrage se joue aussi dans ce cas
+            if (lire_theme(deja) or "SONDE") != THEME_UI:             # thème enregistré pour ce compte : la page repart avec ses couleurs
+                st.session_state["theme_ui"] = lire_theme(deja) or "SONDE"
+                st.rerun()
 if st.session_state.pop("poser_cookie", False) and st.session_state.get("utilisateur") and not DEMO:
     with entete:
         components.html(cookie_js(jeton_session(st.session_state["utilisateur"]), DUREE_SESSION), height=0)
@@ -4383,21 +4433,21 @@ show(f"""<style>
 html.sd-defile .st-key-btn_dispo::after {{ opacity:1; }}
 /* pastille « remonter en haut » : rond ardoise avec voyant cuivre, en bas à droite, quand la page a défilé */
 #sd-haut {{ position:fixed; right:28px; bottom:28px; z-index:1000; width:44px; height:44px; padding:0; border:0; border-radius:50%; cursor:pointer;
-  display:flex; align-items:center; justify-content:center; background:{SF}; color:{TX};
-  box-shadow:0 0 0 1px {LN}, 0 10px 22px rgba(15,20,26,.4); opacity:0; transform:translateY(14px) scale(.8); pointer-events:none;
+  display:flex; align-items:center; justify-content:center; background:{BSF}; color:{BTX};
+  box-shadow:0 0 0 1px {BLN}, 0 10px 22px rgba(15,20,26,.4); opacity:0; transform:translateY(14px) scale(.8); pointer-events:none;
   transition:opacity .25s, transform .25s cubic-bezier(.2,.8,.2,1.3), box-shadow .2s, color .2s; }}
 #sd-haut::after {{ content:""; position:absolute; right:3px; top:3px; width:8px; height:8px; border-radius:50%; background:{AC};
-  border:2px solid {SF}; animation:sdpouls 1.6s ease-in-out infinite; }}
+  border:2px solid {BSF}; animation:sdpouls 1.6s ease-in-out infinite; }}
 html.sd-defile #sd-haut {{ opacity:1; transform:none; pointer-events:auto; }}
 #sd-haut:hover {{ color:{AC}; box-shadow:0 0 0 1px {AC}, 0 12px 26px rgba(15,20,26,.45); }}
 #sd-haut:focus-visible {{ outline:2px solid {AC}; outline-offset:3px; }}   /* seulement quand la page a défilé (classe posée par le composant) */
 /* bouton DISPOSITION (proposition 3) : rond ardoise avec l'icône de grille de modules et le voyant cuivre ;
    le nom DISPOSITION apparaît à gauche au survol */
 .st-key-btn_dispo button {{ position:absolute; right:-54px; top:88px;   /* à droite du premier module, à hauteur de son bord haut */ width:38px !important; min-height:38px; height:38px; padding:0 !important;
-  border:0 !important; border-radius:50% !important; background:{SF} url("{ICONE_GRILLE}") center / 16px 16px no-repeat !important;
-  box-shadow:0 0 0 1px {LN}, 0 8px 18px rgba(15,20,26,.35); transition:box-shadow .2s, background-color .2s; overflow:visible; }}
+  border:0 !important; border-radius:50% !important; background:{BSF} url("{ICONE_GRILLE}") center / 16px 16px no-repeat !important;
+  box-shadow:0 0 0 1px {BLN}, 0 8px 18px rgba(15,20,26,.35); transition:box-shadow .2s, background-color .2s; overflow:visible; }}
 .st-key-btn_dispo button::before {{ content:""; position:absolute; right:3px; top:3px; width:8px; height:8px; border-radius:50%;
-  background:{AC}; border:2px solid {SF}; pointer-events:none; animation:sdpouls 1.6s ease-in-out infinite; }}
+  background:{AC}; border:2px solid {BSF}; pointer-events:none; animation:sdpouls 1.6s ease-in-out infinite; }}
 .st-key-btn_dispo button::after {{ content:"DISPOSITION"; position:absolute; right:calc(100% + 10px); top:50%; transform:translate(6px,-50%);
   padding:6px 10px; background:{AC}; color:#FFFFFF; font-family:{FH}; font-size:9px; font-weight:700; letter-spacing:.16em; white-space:nowrap;
   opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; }}
@@ -4417,6 +4467,12 @@ html.sd-dispo .st-key-btn_dispo button, html.sd-dispo .st-key-pop_al {{ display:
 .sd-v-n .sd-grid, .sd-v-e .sd-grid {{ transition:filter .28s ease; }}
 html.sd-flash .sd-grid {{ filter:blur(3px) !important; }}
 
+</style>""")
+if THEME_UI == "WORKSPACE":         # thème Workspace : cartes blanches cerclées de gris, coins arrondis, sans ombre
+    show(f"""<style>
+.sd-mod > div:first-child {{ border:1px solid #DADCE0 !important; border-radius:8px; box-shadow:none !important; }}
+[data-testid="stAppViewContainer"]::before {{ opacity:.55; }}
+.stButton button, .stDownloadButton button {{ border-radius:4px; }}
 </style>""")
 st.button("✓ TERMINER" if edit else "DISPOSITION", key="btn_dispo", on_click=_basculer_dispo)
 
