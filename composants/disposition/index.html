@@ -49,16 +49,39 @@
     send("streamlit:setComponentValue", { value: { alerte: b.dataset.alId, etat: b.dataset.alAct, n: Date.now() }, dataType: "json" });
     deplacerAlerte(b);     // affichage immédiat : la carte change de colonne sans attendre le serveur
   };
-  // déplacement optimiste d'une carte du module 14 : colonne cible, boutons, compteurs, animation de glissement (FLIP)
+  // déplacement optimiste d'une carte du module 14. Le HTML des modules appartient à Streamlit (React) : le modifier en place
+  // mélangerait les cartes au prochain affichage. On travaille donc sur une COPIE des colonnes, posée à côté de l'original masqué ;
+  // dès que Streamlit redessine le module (nouvel état enregistré), la copie est retirée et l'original réapparaît.
   const deplacerAlerte = b => {
-    const carte = b.closest(".sd-al-c"), cols = carte && carte.closest(".sd-al-cols");
-    if (!carte || !cols) return;
+    let cols = b.closest(".sd-al-cols");
+    if (!cols) return;
+    if (!cols.classList.contains("sd-al-copie")) {
+      const deja = cols.nextElementSibling;
+      if (deja && deja.classList.contains("sd-al-copie")) return;   // clic déjà traité (autre instance du composant)
+      const orig = cols, copie = orig.cloneNode(true);
+      copie.classList.add("sd-al-copie");
+      orig.after(copie);
+      orig.style.setProperty("display", "none", "important");
+      const fin = () => { obs.disconnect(); clearInterval(tm); copie.remove(); orig.style.removeProperty("display"); };
+      const obs = new MutationObserver(fin);
+      obs.observe(orig, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-al-id", "data-al-act", "class"] });
+      const t0 = Date.now();
+      const tm = setInterval(() => { if (!orig.isConnected || Date.now() - t0 > 20000) fin(); }, 250);
+      // le même bouton dans la copie
+      const k = [...orig.querySelectorAll("[data-al-act]")].indexOf(b);
+      b = copie.querySelectorAll("[data-al-act]")[k];
+      cols = copie;
+      if (!b) { fin(); return; }
+    }
+    const carte = b.closest(".sd-al-c");
+    if (!carte) return;
     const act = b.dataset.alAct, id = b.dataset.alId;
     const cible = { vue: 1, resolue: 2, nouvelle: 0, rouvrir: 0 }[act];
     const colonnes = [...cols.querySelectorAll(":scope > .sd-al-col")];
     const dest = colonnes[cible], src = carte.parentElement;
     if (!dest || dest === src) return;
-    const avant = carte.getBoundingClientRect();
+    const toutes = [...cols.querySelectorAll(".sd-al-c")];
+    const avant = new Map(toutes.map(c => [c, c.getBoundingClientRect()]));   // positions avant (glissement de toutes les cartes)
     const bouton = (a, lib, cuivre) => '<span class="sd-al-b' + (cuivre ? " sd-al-ok" : "") + '" role="button" tabindex="0" data-al-act="' + a +
       '" data-al-id="' + id.replace(/"/g, "&quot;") + '"><i aria-hidden="true">' + (cuivre ? "✓" : "◉") + "</i>" + lib + "</span>";
     const bande = carte.querySelector(".sd-al-bande");
@@ -70,10 +93,13 @@
     tete && tete.nextSibling ? dest.insertBefore(carte, tete.nextSibling) : dest.appendChild(carte);
     if (!src.querySelector(".sd-al-c")) src.insertAdjacentHTML("beforeend", '<div class="sd-al-vide">—</div>');
     colonnes.forEach(c => { const n = c.querySelector(".sd-al-h span:last-child"); if (n) n.textContent = c.querySelectorAll(".sd-al-c").length; });
-    const apres = carte.getBoundingClientRect();
-    carte.animate([{ transform: "translate(" + (avant.left - apres.left) + "px," + (avant.top - apres.top) + "px)" }, { transform: "none" }],
-                  { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)" });
+    toutes.forEach(c => {          // proposition 1 « glissement » : la carte rejoint sa colonne, les autres se resserrent
+      const a = avant.get(c), p = c.getBoundingClientRect(), dx = a.left - p.left, dy = a.top - p.top;
+      if (dx || dy) c.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }],
+                              { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)" });
+    });
   };
+
   // module 16 : règle d'accès / contrôles restreints → envoi immédiat à Python
   const surNivOpt = ev => {
     const b = ev.target && ev.target.closest && ev.target.closest("[data-niv-opt]");

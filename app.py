@@ -116,7 +116,7 @@ ICI = Path(__file__).parent
 MODULES_VUE = ["k1", "k2", "k3", "m04", "m05", "m06", "m07", "m08", "m09", "m10", "m11", "m12", "m13", "m14", "m15", "m16", "m17", "m19", "m21", "m24", "m25", "m26", "m29", "m30"]          # ordre par défaut de la vue d'ensemble
 SPAN = {"m30": 8, "m24": 8, "m25": 4, "m26": 8, "m29": 12, "k1": 4, "k2": 4, "k3": 4, "m04": 8, "m05": 4, "m06": 12, "m07": 4, "m08": 4, "m09": 4, "m10": 8, "m11": 4, "m12": 4, "m13": 4, "m14": 12, "m15": 12, "m16": 12, "m17": 12, "m18": 4, "m19": 6, "m20": 4, "m21": 6, "m22": 8, "m23": 4}  # largeur de chaque module sur 12 colonnes
 DISPO_FICHIER = SC.DONNEES / "dispositions.json"
-_disposition = components.declare_component("sonde_disposition_v73", path=str(ICI / "composants" / "disposition"))
+_disposition = components.declare_component("sonde_disposition_v75", path=str(ICI / "composants" / "disposition"))
 
 
 ALERTES_FICHIER = SC.DONNEES / "alertes.json"    # ancien stockage (importé dans la base locale au premier démarrage)
