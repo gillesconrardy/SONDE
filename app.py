@@ -1524,7 +1524,9 @@ def chevrons(size: int, c1: str, c2: str, width: float = 9, op2: float = .7) -> 
 
 
 def watermark() -> str:
-    """Grand logo SONDE en filigrane, en bas à droite des modules."""
+    """Grand logo SONDE en filigrane, en bas à droite des modules (pas de filigrane en thème Workspace)."""
+    if THEME_UI == "WORKSPACE":
+        return ""
     return (f'<span aria-hidden="true" style="position:absolute;right:-14px;bottom:-22px;z-index:-1;opacity:.07;pointer-events:none">'
             f'{chevrons(150, TX, TX, 7, 1)}</span>')
 
