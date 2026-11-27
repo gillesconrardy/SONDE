@@ -75,6 +75,7 @@ if THEME_UI == "WORKSPACE":        # proposition 5 : contenu blanc et plat, cart
     TABLE_BG = "#FFFFFF"
     FH, FB = "'Roboto',sans-serif", "'Roboto',sans-serif"
     BSF, BLN, BTX, BMU = "#FFFFFF", "#DADCE0", "#202124", "#5F6368"    # bandeau blanc lui aussi (plus d'ardoise)
+    HATCH = HATCH_BOLD = f"linear-gradient({RED},{RED})"                # plus de bords hachurés : liserés unis
 # couleurs écrites en dur dans le HTML des modules (fonds ardoise) → équivalents clairs du thème Workspace
 REMAP_WS = {"#262F3A": "#F8F9FA", "#2B3542": "#F1F3F4", "#273140": "#F1F3F4", "#2B3540": "#F1F3F4", "#141A21": "#F1F3F4",
             "#181E25": "#F8F9FA", "#10151A": "#F1F3F4", "#5A6573": "#80868B", "#E8ECF0": "#202124", "#C9742F": "#A85A22"}
@@ -1534,8 +1535,10 @@ def empty(msg: str) -> str:
 
 def panel(inner: str, extra: str = "", delay: float | None = None, alert: bool = False) -> str:
     cls, dl = fx(delay) if delay is not None else ("", "")
-    strip = (f'<span aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:10px;'
-             f'background-image:{HATCH};opacity:.85"></span>') if alert else ""
+    strip = ((f'<span aria-hidden="true" style="position:absolute;left:-1px;right:-1px;top:-1px;height:4px;'
+              f'background:{RED};border-radius:8px 8px 0 0"></span>') if THEME_UI == "WORKSPACE" else   # Workspace : liseré rouge uni, sans hachures
+             (f'<span aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:10px;'
+              f'background-image:{HATCH};opacity:.85"></span>')) if alert else ""
     return (f'<div{cls} style="position:relative;background:{SF};border:none;border-top:2px solid {AC};'
             f'padding:18px 22px;display:flex;flex-direction:column;gap:6px;min-width:0;isolation:isolate;overflow:hidden;{extra};{dl}">'
             f'{watermark()}{brackets()}{strip}{inner}</div>')
