@@ -1643,9 +1643,12 @@ def tdb_vide() -> str:
     """Tableau de bord jamais configuré (proposition 2) : un tableau de bord en couleurs, flouté et estompé en fond,
     pour deviner ce que ça pourrait donner sans lire aucune donnée ; une carte au centre explique quoi faire."""
     BL, VE, GR = "#4FA3E0", "#3FD08A", "#56636F"
+    ws = THEME_UI == "WORKSPACE"     # carte blanche à filet gris et bouton cuivre arrondi (style Workspace)
+    if ws:
+        GR = "#DADCE0"
     barre = lambda w, c=GR: f'<div style="height:9px;border-radius:2px;width:{w}%;background:{c}"></div>'
     lignes = lambda ws: "".join(barre(w) for w in ws)
-    anneau = lambda col, f: (f'<svg width="70" height="70" viewBox="0 0 64 64" style="flex:none"><circle cx="32" cy="32" r="26" fill="none" stroke="#3A4552" stroke-width="7"/>'
+    anneau = lambda col, f: (f'<svg width="70" height="70" viewBox="0 0 64 64" style="flex:none"><circle cx="32" cy="32" r="26" fill="none" stroke="{'#E8EAED' if ws else '#3A4552'}" stroke-width="7"/>'
                              f'<circle cx="32" cy="32" r="26" fill="none" stroke="{col}" stroke-width="7" stroke-dasharray="{163 * f:.0f} 200" transform="rotate(-90 32 32)"/></svg>')
     hauts = [35, 60, 45, 80, 70, 30, 55, 90, 75, 40, 65, 50, 85, 60, 35, 70, 45, 25]
     barres = ('<div style="display:flex;align-items:flex-end;gap:5px;height:170px;margin-top:auto">'
@@ -1657,9 +1660,9 @@ def tdb_vide() -> str:
                           f'<div style="font-family:{FH};font-size:28px;color:{TX}">42</div>{barre(70)}</div></div>')
     liste = "".join(f'<div style="display:flex;gap:10px;align-items:center"><i style="width:10px;height:10px;background:{c}"></i>{barre(w)}</div>'
                     for c, w in ((WA, 80), (AC, 65), (AC, 75), (BL, 55), (VE, 70)))
-    gm = lambda c, r, w, h, inner, col=AC: (f'<div style="grid-column:{c}/span {w};grid-row:{r}/span {h};background:{SF};border-top:2px solid {col};'
-                                            f'box-shadow:0 6px 18px rgba(15,20,26,.25);'
-                                            f'padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden">{inner}</div>')
+    gm = lambda c, r, w, h, inner, col=AC: (f'<div style="grid-column:{c}/span {w};grid-row:{r}/span {h};background:{SF};'
+                                            + (f'border:1px solid #DADCE0;border-radius:8px;' if ws else f'border-top:2px solid {col};box-shadow:0 6px 18px rgba(15,20,26,.25);')
+                                            + f'padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden">{inner}</div>')
     fond = (gm(1, 1, 4, 3, kpi(AC, .7)) + gm(5, 1, 4, 3, kpi(BL, .45)) + gm(9, 1, 4, 3, kpi(VE, .85))
             + gm(1, 4, 8, 5, lignes([40]) + barres) + gm(9, 4, 4, 5, lignes([60]) + liste, WA)
             + gm(1, 9, 5, 3, lignes([50]) + courbe, BL) + gm(6, 9, 7, 3, lignes([85, 60, 75, 50])))
@@ -1668,18 +1671,23 @@ def tdb_vide() -> str:
             # pas de bloc de fond : des modules fantômes séparés, posés directement sur le quadrillage de la page, comme les vrais
             f'.tv-g {{ position:absolute; inset:0; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); grid-auto-rows:56px; gap:18px;'
             f'filter:blur(3.5px); opacity:.55; pointer-events:none; }}'
-            f'.tv-c {{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(20,26,33,.94); border:1px solid {AC};'
-            f'padding:26px 34px; text-align:center; min-width:min(480px,90%); box-shadow:0 20px 50px rgba(0,0,0,.45); }}'
-            f'.sd-goto-dispo {{ display:inline-flex; align-items:center; gap:8px; background:{AC}; color:#11161C; border:0; cursor:pointer;'
-            f'font-family:{FB}; font-weight:700; letter-spacing:.12em; font-size:13px; padding:10px 20px; }}'
-            f'.sd-goto-dispo:hover {{ filter:brightness(1.1); }}'
+            + (f'.tv-c {{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#FFFFFF; border:1px solid #DADCE0;'
+               f'border-radius:8px; padding:28px 36px; text-align:center; min-width:min(480px,90%); box-shadow:0 1px 3px rgba(60,64,67,.3), 0 4px 12px rgba(60,64,67,.15); }}'
+               f'.sd-goto-dispo {{ display:inline-flex; align-items:center; gap:8px; background:{AC}; color:#FFFFFF; border:0; cursor:pointer; border-radius:4px;'
+               f'font-family:\'Roboto\',sans-serif; font-weight:500; letter-spacing:.03em; font-size:14px; padding:10px 22px; box-shadow:0 1px 3px rgba(60,64,67,.3); }}'
+               f'.sd-goto-dispo:hover {{ background:#A85A22; }}' if ws else
+               f'.tv-c {{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(20,26,33,.94); border:1px solid {AC};'
+               f'padding:26px 34px; text-align:center; min-width:min(480px,90%); box-shadow:0 20px 50px rgba(0,0,0,.45); }}'
+               f'.sd-goto-dispo {{ display:inline-flex; align-items:center; gap:8px; background:{AC}; color:#11161C; border:0; cursor:pointer;'
+               f'font-family:{FB}; font-weight:700; letter-spacing:.12em; font-size:13px; padding:10px 20px; }}'
+               f'.sd-goto-dispo:hover {{ filter:brightness(1.1); }}') +
             f'</style>'
             f'<div class="tv"><div class="tv-g" aria-hidden="true">{fond}</div>'
             f'<div class="tv-c"><div style="display:flex;justify-content:center;margin-bottom:12px">{chevrons(30, TX, AC)}</div>'
             f'<div style="font-family:{FH};font-size:17px;letter-spacing:.12em;color:{TX};margin-bottom:10px">VOTRE TABLEAU DE BORD</div>'
             f'<div style="font-family:{FB};font-size:16px;color:{MU};margin-bottom:18px">Il est vide pour l’instant. Choisissez vos modules :<br>'
             f'ils apparaîtront ici, à la place de cet aperçu.</div>'
-            f'<button type="button" class="sd-goto-dispo">⠿ PASSER EN MODE DISPOSITION</button></div></div>')
+            f'<button type="button" class="sd-goto-dispo">⠿ {"Passer en mode disposition" if ws else "PASSER EN MODE DISPOSITION"}</button></div></div>')
 
 
 def overview_html(sess: pd.DataFrame, locks: pd.DataFrame, n_users: int, ordre: list | None = None, edit: bool = False,
@@ -4511,6 +4519,12 @@ html.sd-ul-ok [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ box-s
 .st-key-btn_dispo button::after {{ font-family:'Roboto',sans-serif; font-size:11px; letter-spacing:.06em; border-radius:4px; }}
 #sd-haut {{ background:#FFFFFF !important; color:#5F6368 !important; box-shadow:0 0 0 1px #DADCE0, 0 2px 6px rgba(60,64,67,.3) !important; }}
 #sd-haut:hover {{ color:{AC} !important; }}
+/* panneaux (comptes et droits, réglages des alertes, assistant) : cartes blanches à filet gris, ombre légère */
+.st-key-cp_panneau, .st-key-rg_panneau, .st-key-as_panneau {{ background:#FFFFFF !important; border:1px solid #DADCE0 !important; border-radius:8px !important;
+  box-shadow:0 1px 3px rgba(60,64,67,.3), 0 8px 24px rgba(60,64,67,.15) !important; }}
+.st-key-rg_panneau .st-key-btn_regl_fin button {{ border-radius:4px !important; }}
+.st-key-pop_al button {{ box-shadow:0 0 0 1px #DADCE0, 0 1px 3px rgba(60,64,67,.25) !important; }}
+.st-key-pop_al button::after {{ background:#202124 !important; color:#FFFFFF !important; border-radius:4px; font-family:'Roboto',sans-serif !important; letter-spacing:.04em !important; }}
 /* champs de saisie et listes : fond blanc, filet gris, coins arrondis */
 [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="base-input"], [data-testid="stNumberInputContainer"] {{ border-radius:4px !important; }}
 </style>""")
