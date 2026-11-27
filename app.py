@@ -4528,6 +4528,17 @@ html.sd-ul-ok [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ box-s
 .st-key-rg_panneau .st-key-btn_regl_fin button {{ border-radius:4px !important; }}
 .st-key-pop_al button {{ box-shadow:0 0 0 1px #DADCE0, 0 1px 3px rgba(60,64,67,.25) !important; }}
 .st-key-pop_al button::after {{ background:#202124 !important; color:#FFFFFF !important; border-radius:4px; font-family:'Roboto',sans-serif !important; letter-spacing:.04em !important; }}
+/* coins arrondis sur tous les rectangles : cases, étiquettes, barres, pastilles, tableaux, panneaux.
+   Les ronds déjà définis dans le HTML (border-radius en ligne) gardent leur forme : la règle ci-dessous ne les écrase pas. */
+.sd-mod :is(div,span,i,b,a,button,td,th,label,section,p,em,strong,li)[style*="background"],
+.sd-mod :is(div,span,a,button,td,section)[style*="border:"], .sd-mod :is(div,span,a)[style*="border-left"],
+.sd-mod button, .sd-mod [role="button"], .sd-mod input, .sd-mod select,
+.aud-t, .aud-tag, .nv-c, .sd-al-c, .sd-sw, .sd-dot, .sd-tir-pan > div, [data-baseweb="tag"],
+[data-testid="stExpander"] details, [data-testid="stDataFrame"], [data-testid="stAlert"] > div, [data-testid="stPopoverBody"] {{ border-radius:6px; }}
+.aud {{ border-radius:8px; overflow:hidden; }}
+.aud-r {{ border-radius:0 8px 8px 0; }}
+.sd-tiroir {{ border-radius:0 8px 8px 0; overflow:hidden; }}
+.sd-ul {{ border-radius:3px 3px 0 0 !important; }}
 /* champs de saisie et listes : fond blanc, filet gris, coins arrondis */
 [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="base-input"], [data-testid="stNumberInputContainer"] {{ border-radius:4px !important; }}
 </style>""")
