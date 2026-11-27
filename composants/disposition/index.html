@@ -40,66 +40,85 @@
     }
     vider();
   };
-  // module 14 : clic sur VUE / OK / NOUVELLE / ROUVRIR d'une carte d'alerte → envoi immédiat à Python (hors mode disposition)
+  // module 14 : clic sur VUE / OK / NOUVELLE / ROUVRIR d'une carte d'alerte.
+  // Clics rapides : chaque envoi contient la FILE complète des actions récentes (Streamlit ne garde que la dernière valeur
+  // envoyée ; Python ignore celles déjà traitées). L'écran montre tout de suite le résultat attendu sur une COPIE des
+  // colonnes (le HTML d'origine appartient à Streamlit/React et ne doit pas être modifié) ; tant qu'une action n'est pas
+  // visible dans l'affichage renvoyé par le serveur, elle reste rejouée sur la copie : rien ne « revient en arrière ».
+  const FILE = P.__sdAlFile || (P.__sdAlFile = []);         // actions envoyées : { alerte, etat, n }
+  const PEND = P.__sdAlPend || (P.__sdAlPend = new Map());  // carte → { cible, t } en attente de confirmation
+  const CIBLE = { vue: 1, resolue: 2, nouvelle: 0, rouvrir: 0 };
   const surAlerte = ev => {
     const b = ev.target && ev.target.closest && ev.target.closest("[data-al-act]");
     if (!b || b.closest(".sd-edit")) return;
     if (ev.type === "keydown" && ev.key !== "Enter" && ev.key !== " ") return;
     ev.preventDefault();
-    send("streamlit:setComponentValue", { value: { alerte: b.dataset.alId, etat: b.dataset.alAct, n: Date.now() }, dataType: "json" });
-    deplacerAlerte(b);     // affichage immédiat : la carte change de colonne sans attendre le serveur
+    if (ev.__sdAl) return;                                   // déjà traité par une autre instance du composant
+    ev.__sdAl = true;
+    const id = b.dataset.alId, act = b.dataset.alAct, now = Date.now();
+    while (FILE.length && now - FILE[0].n > 60000) FILE.shift();
+    FILE.push({ alerte: id, etat: act, n: now + Math.random() });
+    send("streamlit:setComponentValue", { value: { alertes: FILE.slice(), n: now }, dataType: "json" });
+    PEND.set(id, { cible: CIBLE[act], t: now });
+    reconcilier(true);
   };
-  // déplacement optimiste d'une carte du module 14. Le HTML des modules appartient à Streamlit (React) : le modifier en place
-  // mélangerait les cartes au prochain affichage. On travaille donc sur une COPIE des colonnes, posée à côté de l'original masqué ;
-  // dès que Streamlit redessine le module (nouvel état enregistré), la copie est retirée et l'original réapparaît.
-  const deplacerAlerte = b => {
-    let cols = b.closest(".sd-al-cols");
-    if (!cols) return;
-    if (!cols.classList.contains("sd-al-copie")) {
-      const deja = cols.nextElementSibling;
-      if (deja && deja.classList.contains("sd-al-copie")) return;   // clic déjà traité (autre instance du composant)
-      const orig = cols, copie = orig.cloneNode(true);
-      copie.classList.add("sd-al-copie");
-      orig.after(copie);
-      orig.style.setProperty("display", "none", "important");
-      const fin = () => { obs.disconnect(); clearInterval(tm); copie.remove(); orig.style.removeProperty("display"); };
-      const obs = new MutationObserver(fin);
-      obs.observe(orig, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-al-id", "data-al-act", "class"] });
-      const t0 = Date.now();
-      const tm = setInterval(() => { if (!orig.isConnected || Date.now() - t0 > 20000) fin(); }, 250);
-      // le même bouton dans la copie
-      const k = [...orig.querySelectorAll("[data-al-act]")].indexOf(b);
-      b = copie.querySelectorAll("[data-al-act]")[k];
-      cols = copie;
-      if (!b) { fin(); return; }
-    }
-    const carte = b.closest(".sd-al-c");
-    if (!carte) return;
-    const act = b.dataset.alAct, id = b.dataset.alId;
-    const cible = { vue: 1, resolue: 2, nouvelle: 0, rouvrir: 0 }[act];
-    const colonnes = [...cols.querySelectorAll(":scope > .sd-al-col")];
-    const dest = colonnes[cible], src = carte.parentElement;
-    if (!dest || dest === src) return;
-    const toutes = [...cols.querySelectorAll(".sd-al-c")];
-    const avant = new Map(toutes.map(c => [c, c.getBoundingClientRect()]));   // positions avant (glissement de toutes les cartes)
-    const bouton = (a, lib, cuivre) => '<span class="sd-al-b' + (cuivre ? " sd-al-ok" : "") + '" role="button" tabindex="0" data-al-act="' + a +
-      '" data-al-id="' + id.replace(/"/g, "&quot;") + '"><i aria-hidden="true">' + (cuivre ? "✓" : "◉") + "</i>" + lib + "</span>";
-    const bande = carte.querySelector(".sd-al-bande");
-    if (bande) bande.innerHTML = cible === 2 ? bouton("rouvrir", "ROUVRIR", true)
-      : bouton(cible === 1 ? "nouvelle" : "vue", cible === 1 ? "NOUVELLE" : "VUE", false) + bouton("resolue", "OK", true);
+  const idCarte = c => { const x = c.querySelector("[data-al-id]"); return x ? x.dataset.alId : ""; };
+  const colonneDe = (cols, id) => [...cols.querySelectorAll(":scope > .sd-al-col")]
+    .findIndex(c => [...c.querySelectorAll(".sd-al-c")].some(x => idCarte(x) === id));
+  const bouton = (id, a, lib, cuivre) => '<span class="sd-al-b' + (cuivre ? " sd-al-ok" : "") + '" role="button" tabindex="0" data-al-act="' + a +
+    '" data-al-id="' + id.replace(/"/g, "&quot;") + '"><i aria-hidden="true">' + (cuivre ? "✓" : "◉") + "</i>" + lib + "</span>";
+  const appliquer = (cols, id, cible) => {                   // place la carte dans sa colonne cible (sans animation)
+    const colonnes = [...cols.querySelectorAll(":scope > .sd-al-col")], dest = colonnes[cible];
+    const carte = [...cols.querySelectorAll(".sd-al-c")].find(x => idCarte(x) === id);
+    if (!carte || !dest || carte.parentElement === dest) return;
+    const src = carte.parentElement, bande = carte.querySelector(".sd-al-bande");
+    if (bande) bande.innerHTML = cible === 2 ? bouton(id, "rouvrir", "ROUVRIR", true)
+      : bouton(id, cible === 1 ? "nouvelle" : "vue", cible === 1 ? "NOUVELLE" : "VUE", false) + bouton(id, "resolue", "OK", true);
     const vide = dest.querySelector(".sd-al-vide");
     if (vide) vide.remove();
     const tete = dest.querySelector(".sd-al-h");
     tete && tete.nextSibling ? dest.insertBefore(carte, tete.nextSibling) : dest.appendChild(carte);
     if (!src.querySelector(".sd-al-c")) src.insertAdjacentHTML("beforeend", '<div class="sd-al-vide">—</div>');
     colonnes.forEach(c => { const n = c.querySelector(".sd-al-h span:last-child"); if (n) n.textContent = c.querySelectorAll(".sd-al-c").length; });
-    toutes.forEach(c => {          // proposition 1 « glissement » : la carte rejoint sa colonne, les autres se resserrent
-      const a = avant.get(c), p = c.getBoundingClientRect(), dx = a.left - p.left, dy = a.top - p.top;
-      if (dx || dy) c.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }],
-                              { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)" });
-    });
   };
-
+  const signature = cols => [...cols.querySelectorAll(":scope > .sd-al-col")].map(c => [...c.querySelectorAll(".sd-al-c")].map(idCarte).join(",")).join("|");
+  function reconcilier(anime) {
+    const now = Date.now();
+    const origs = [...D.querySelectorAll(".sd-al-cols:not(.sd-al-copie)")];
+    for (const [id, p] of PEND) {                            // confirmé partout par le serveur (ou trop ancien) : plus rien à rejouer
+      const vus = origs.map(o => colonneDe(o, id)).filter(k => k !== -1);
+      if (now - p.t > 20000 || (vus.length && vus.every(k => k === p.cible))) PEND.delete(id);
+    }
+    for (const orig of origs) {
+      let copie = orig.nextElementSibling && orig.nextElementSibling.classList.contains("sd-al-copie") ? orig.nextElementSibling : null;
+      const enCours = [...PEND].filter(([id, p]) => { const k = colonneDe(orig, id); return k !== -1 && k !== p.cible; });
+      if (!enCours.length) {
+        if (copie) copie.remove();
+        orig.style.removeProperty("display");
+        continue;
+      }
+      const sig = signature(orig) + "#" + enCours.map(([id, p]) => id + ">" + p.cible).join(";");
+      if (copie && copie.__sig === sig) continue;          // la copie montre déjà le bon état
+      const vu = copie || orig, avant = new Map();
+      if (anime) vu.querySelectorAll(".sd-al-c").forEach(c => avant.set(idCarte(c), c.getBoundingClientRect()));
+      if (copie) copie.remove();
+      copie = orig.cloneNode(true);
+      copie.style.removeProperty("display");                // l'original peut déjà être masqué : la copie, elle, reste visible
+      copie.classList.add("sd-al-copie");
+      copie.__sig = sig;
+      orig.after(copie);
+      orig.style.setProperty("display", "none", "important");
+      enCours.forEach(([id, p]) => appliquer(copie, id, p.cible));
+      if (anime) copie.querySelectorAll(".sd-al-c").forEach(c => {   // glissement (proposition 1) : 0,26 s
+        const a = avant.get(idCarte(c)); if (!a) return;
+        const r = c.getBoundingClientRect(), dx = a.left - r.left, dy = a.top - r.top;
+        if (dx || dy) c.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }],
+                                { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)" });
+      });
+    }
+  }
+  if (!P.__sdAlRecon) P.__sdAlRecon = P.setInterval(() => { try { (P.__sdAlReconFn || (() => {}))(false); } catch (e) {} }, 200);
+  P.__sdAlReconFn = reconcilier;                             // la dernière instance du composant fait la réconciliation
   // module 16 : règle d'accès / contrôles restreints → envoi immédiat à Python
   const surNivOpt = ev => {
     const b = ev.target && ev.target.closest && ev.target.closest("[data-niv-opt]");

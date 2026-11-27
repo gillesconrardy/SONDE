@@ -116,7 +116,7 @@ ICI = Path(__file__).parent
 MODULES_VUE = ["k1", "k2", "k3", "m04", "m05", "m06", "m07", "m08", "m09", "m10", "m11", "m12", "m13", "m14", "m15", "m16", "m17", "m19", "m21", "m24", "m25", "m26", "m29", "m30"]          # ordre par défaut de la vue d'ensemble
 SPAN = {"m30": 8, "m24": 8, "m25": 4, "m26": 8, "m29": 12, "k1": 4, "k2": 4, "k3": 4, "m04": 8, "m05": 4, "m06": 12, "m07": 4, "m08": 4, "m09": 4, "m10": 8, "m11": 4, "m12": 4, "m13": 4, "m14": 12, "m15": 12, "m16": 12, "m17": 12, "m18": 4, "m19": 6, "m20": 4, "m21": 6, "m22": 8, "m23": 4}  # largeur de chaque module sur 12 colonnes
 DISPO_FICHIER = SC.DONNEES / "dispositions.json"
-_disposition = components.declare_component("sonde_disposition_v75", path=str(ICI / "composants" / "disposition"))
+_disposition = components.declare_component("sonde_disposition_v78", path=str(ICI / "composants" / "disposition"))
 
 
 ALERTES_FICHIER = SC.DONNEES / "alertes.json"    # ancien stockage (importé dans la base locale au premier démarrage)
@@ -5311,13 +5311,20 @@ with tab_vue:
         # les changements de disposition arrivent en un seul lot, envoyé par le composant en quittant le mode disposition
         # (pas d'envoi pendant l'édition : chaque envoi relancerait la page). Un lot n'est appliqué qu'une fois.
         # module 14 : clic VUE / OK / NOUVELLE / ROUVRIR sur une carte d'alerte
-        if isinstance(nouveau, dict) and nouveau.get("alerte") and nouveau.get("n") != st.session_state.get("alerte_clic_n") \
+        # (clics rapides : le composant envoie la file des actions récentes ; chaque action n'est appliquée qu'une fois, dans l'ordre)
+        if isinstance(nouveau, dict) and isinstance(nouveau.get("alertes"), list) and nouveau.get("n") != st.session_state.get("alerte_clic_n") \
                 and DROITS_U["actions"]["traiter"]:
             st.session_state["alerte_clic_n"] = nouveau.get("n")
-            act = nouveau.get("etat")
-            ecrire_etat_alerte(st.session_state["utilisateur"], str(nouveau["alerte"]),
-                               {"vue": "vue", "resolue": "resolue"}.get(act), [a["id"] for a in calcul_alertes()])
-            st.rerun()
+            faits = st.session_state.setdefault("alertes_faites", [])
+            a_faire = [x for x in nouveau["alertes"] if isinstance(x, dict) and x.get("alerte") and x.get("n") not in faits]
+            if a_faire:
+                actives = [a["id"] for a in calcul_alertes()]
+                for x in a_faire:
+                    ecrire_etat_alerte(st.session_state["utilisateur"], str(x["alerte"]),
+                                       {"vue": "vue", "resolue": "resolue"}.get(x.get("etat")), actives)
+                    faits.append(x.get("n"))
+                del faits[:-300]
+                st.rerun()
         # module 16 : règle d'accès / contrôles restreints
         if isinstance(nouveau, dict) and nouveau.get("nivopt") and nouveau.get("n") != st.session_state.get("nivopt_n"):
             st.session_state["nivopt_n"] = nouveau.get("n")
