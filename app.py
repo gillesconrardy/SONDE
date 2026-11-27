@@ -1321,27 +1321,29 @@ def synthese_niv(ge: bool = True, restreints: bool = True) -> dict:
 .nv-inv{{color:{WA}}} i.nv-inv{{background:{WA}22;color:{WA}}}
 .nv-ro{{color:{AC}}} i.nv-ro{{background:{AC}22;color:{AC}}}
 .nv-ok{{font-family:{FB};font-size:14px;color:{AC}}}
-.nv-tri{{display:flex;justify-content:flex-end;align-items:center;gap:0;margin:2px 0 8px}}
-.nv-tri>span:first-child{{font-family:{FH};font-size:8px;letter-spacing:.18em;color:#5A6573;margin-right:12px}}
-.nv-tri :is([data-tri],[data-niv-opt]){{cursor:pointer;user-select:none;font-family:{FH};font-size:8.5px;font-weight:700;letter-spacing:.16em;color:{MU};
-  background:#ffffff0d;padding:8px 14px;border-left:1px solid {LN};transition:color .2s,background .2s}}
-.nv-tri :is([data-tri],[data-niv-opt]):first-of-type{{border-left:none;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px)}}
-.nv-tri :is([data-tri],[data-niv-opt]):last-child{{clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}}
-.nv-tri :is([data-tri],[data-niv-opt]):hover{{color:{TX}}}
-.nv-tri :is([data-tri],[data-niv-opt]).on{{color:{SF};background:{AC}}}
-.nv-barre{{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:2px 0 10px}}
-.nv-barre .nv-tri{{margin:0}}
-.nv-barre .nv-opts{{justify-content:flex-start}}
+/* barre des filtres (proposition 4) : onglets soulignés — texte seul, choix actif blanc souligné de cuivre, tri calé à droite */
+.nv-barre{{display:flex;align-items:flex-end;gap:34px;flex-wrap:wrap;border-bottom:1px solid {LN};margin:2px 0 12px}}
+.nv-tri{{display:flex;flex-direction:column;gap:4px;margin:0}}
+.nv-tri>span:first-child{{font-family:{FH};font-size:8px;letter-spacing:.18em;color:#5A6573}}
+.nv-tri .nv-s{{display:flex;gap:18px}}
+.nv-tri :is([data-tri],[data-niv-opt]){{cursor:pointer;user-select:none;position:relative;font-family:{FH};font-size:9px;font-weight:700;letter-spacing:.14em;
+  color:{MU};padding:6px 0 9px;transition:color .2s}}
+.nv-tri :is([data-tri],[data-niv-opt])::after{{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:{AC};
+  transform:scaleX(0);transition:transform .22s cubic-bezier(.2,.7,.2,1)}}
+.nv-tri :is([data-tri],[data-niv-opt]):hover, .nv-tri :is([data-tri],[data-niv-opt]).on{{color:{TX}}}
+.nv-tri :is([data-tri],[data-niv-opt]).on::after{{transform:scaleX(1)}}
+.nv-tri :is([data-tri],[data-niv-opt]):focus-visible{{outline:1px solid {AC};outline-offset:2px}}
+.nv-barre .nv-tri:last-child{{margin-left:auto}}
 </style>"""
     opt = lambda val, lab, on, t: (f'<span data-niv-opt="{val}" role="button" tabindex="0" title="{t}"{" class=\"on\"" if on else ""}>{lab}</span>')
-    barre = (f'<div class="nv-barre"><div class="nv-tri nv-opts"><span>RÈGLE</span>'
+    barre = (f'<div class="nv-barre"><div class="nv-tri nv-opts"><span>RÈGLE</span><div class="nv-s">'
              + opt("ge", "UTIL. ≥ CTL", ge, "Niveau de l’utilisateur ≥ niveau du contrôle")
-             + opt("le", "UTIL. ≤ CTL", not ge, "Niveau de l’utilisateur ≤ niveau du contrôle") + '</div>'
-             f'<div class="nv-tri nv-opts"><span>CONTRÔLES</span>'
+             + opt("le", "UTIL. ≤ CTL", not ge, "Niveau de l’utilisateur ≤ niveau du contrôle") + '</div></div>'
+             f'<div class="nv-tri nv-opts"><span>CONTRÔLES</span><div class="nv-s">'
              + opt("restr", "RESTREINTS", restreints, "Seulement les contrôles restreints (niveau > 0)")
-             + opt("tous", "TOUS", not restreints, "Tous les contrôles") + '</div>'
-             '<div class="nv-tri"><span>TRIER PAR</span><span data-tri="co" role="button" tabindex="0">CONNECTÉS</span>'
-             '<span data-tri="niv" role="button" tabindex="0">NIVEAU</span><span data-tri="nom" role="button" tabindex="0">A → Z</span></div></div>')
+             + opt("tous", "TOUS", not restreints, "Tous les contrôles") + '</div></div>'
+             '<div class="nv-tri"><span>TRIER PAR</span><div class="nv-s"><span data-tri="co" role="button" tabindex="0">CONNECTÉS</span>'
+             '<span data-tri="niv" role="button" tabindex="0">NIVEAU</span><span data-tri="nom" role="button" tabindex="0">A → Z</span></div></div></div>')
     return {"html": css + barre + '<div class="nv-g">' + "".join(carte_niv(r) for r in f.itertuples()) + '</div>',
             "n": len(f), "bloques": int((f["Bloqués"] > 0).sum())}
 
